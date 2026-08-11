@@ -1,0 +1,8 @@
+/*
+ * AqTide AI 公共样式。
+ */
+
+/* ==================== 开始：AI 页面 ==================== */
+.aq-ai { max-width: 980px; }
+.aq-ai-chat { background: #fff; border: 1px solid #e6eaf0; border-radius: 12px; }
+/* ==================== 结束：AI 页面 ==================== */

@@ -1,0 +1,27 @@
+{
+    "version": 1,
+    "name": "site-home",
+    "title": "首页默认预设",
+    "units": [
+        {
+            "type": "core/container",
+            "attrs": {
+                "width": "wide"
+            },
+            "children": [
+                {
+                    "type": "blog/latest-posts",
+                    "attrs": {
+                        "limit": 6
+                    }
+                },
+                {
+                    "type": "forum/thread-list",
+                    "attrs": {
+                        "limit": 10
+                    }
+                }
+            ]
+        }
+    ]
+}

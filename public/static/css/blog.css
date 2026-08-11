@@ -1,0 +1,8 @@
+/*
+ * AqTide Blog 公共样式。
+ */
+
+/* ==================== 开始：博客页面 ==================== */
+.aq-blog { max-width: 900px; }
+.aq-blog article { background: #fff; border-radius: 12px; padding: 24px; }
+/* ==================== 结束：博客页面 ==================== */

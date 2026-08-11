@@ -1,0 +1,192 @@
+# AqTide 0.1.39
+
+AqTide 是面向 CMS、强论坛 BBS 与 AI 场景设计的模块化 PHP 平台。0.1.x 当前重点是把启动、配置、安装、路由、模块、国际化、AqTpl、主题与安全边界逐步做成可真实部署和持续演进的基础平台。
+
+
+
+
+## 0.1.39 Installer 外壳上下留白优化
+
+- 仅调整桌面 Installer 最外层上下留白，不改顶部统一进度条、主内容 Stage、固定底栏或正式安装事务进度逻辑。
+- 常规桌面视口上下各保留约 50px 空间，使整个安装器不再贴近浏览器可视区上下边缘；效果对齐 0.1.38 环境检测页截图中更舒展的目标间距。
+- 短屏桌面自动降为约 24px 上下安全留白，并继续由内部内容区滚动，避免为了留白把页面撑出视口。
+- 0.1.38 已修复的刷新静止、单进度原则、数据库/Redis 字段级错误提示以及正式安装逐表动态过程全部保持不变。
+
+## 0.1.38 Installer 基线回退与刷新稳定
+
+- Installer 交互重新以 0.1.34 为稳定基线，只保留已经明确验收的后续需求：正式安装单表动态进度、常驻密码小眼睛、数据库/Redis 字段级连接错误提示。
+- 环境检测页删除第二条“必须项完成度”进度条；除顶部统一阶段进度外，只有正式安装事务页保留独立动态进度条。
+- 顶部进度的真实位置由 PHP 首屏直接输出，数据库步骤服务端与前端使用同一 48/52 状态，硬刷新不再先画默认位置再由 JS 拉回。
+- 普通页面硬刷新不再执行 Stage 位移入场；轻量入场只作用于用户点击“下一步”后的无感步骤切换。
+- 桌面主内容统一舞台上下留白调整为 40px / 44px，增加呼吸空间，不改变左右宽度和固定底栏。
+- 数据库与 Redis 测试失败继续真实映射到对应字段，并取消浏览器原生“请填写此字段”气泡。
+
+## 0.1.35 单表动态安装进度与密码显隐
+
+- 正式安装期间，每一张数据表只有在数据库真实创建成功后才进入安装事件队列，并按顺序逐条显示。
+- 进度条会在当前真实进度位置显示“表名 · 数据表创建成功”浮标，建表成功时手柄同步给出轻量反馈。
+- 即使服务器在一次轮询间隔内连续完成多张表，浏览器也只回放服务器已经确认的事件，并逐项展示，不生成虚假表名或虚假进度。
+- 安装完成页会等待真实安装明细展示完成后再切换，避免 100% 一到就把最后几张表的成功过程直接跳过。
+- 数据库、Redis、管理员密码与重复密码统一使用同一套 Installer 常驻小眼睛；浏览器原生 reveal 被隐藏，解决 Edge 点击一次后小眼睛消失的问题。
+
+## 0.1.34 既有数据库恢复 / 重装与部署边界
+
+- 生产环境网站运行目录继续固定为 `public/`；Nginx / OpenResty 使用 `try_files $uri $uri/ /index.php?$query_string;` 统一交给 `public/index.php`。
+- 正式发布包不再携带根目录 `nginx.htaccess`。Nginx 不会自动读取 `.htaccess`，面板伪静态规则应直接配置在站点中；`public/.htaccess` 仅供 Apache 使用。
+- Installer 数据库探测不再输出整串已有表名；只显示数据库类型、服务端版本、字符集、排序规则、同前缀表数量与已识别的 AqTide 版本。
+- 当本机 `aq-config.php` / `install.lock` 已丢失，但数据库能通过 `settings + migrations + installation_id + installed_version` 验证为 AqTide 时，可选择“升级 / 恢复现有站点”，保留数据并只执行缺失 Migration。
+- “重新安装”只对已经验证为 AqTide 的同前缀数据开放，并要求明确勾选确认；未知同前缀表永远不会由 Installer 自动删除。
+- 正式安装进度增加真实任务明细，Migration 会回传本次创建的数据表，让页面展示服务器当前实际执行到哪一步。
+
+### 1Panel / OpenResty 推荐配置
+
+网站根目录仍为站点目录，**运行目录设置为 `/public`**。伪静态使用：
+
+```nginx
+location / {
+    try_files $uri $uri/ /index.php?$query_string;
+}
+```
+
+不要把 `install/`、`source/`、`storage/` 直接设为 Web Root；外部请求只应进入 `public/index.php`。
+
+## 0.1.33 Installer OpenResty 404 双路径兜底
+
+- 修复部分 1Panel / OpenResty 站点可以打开 `/install/`，但正式安装 `POST /install/setup` 未进入 front controller 而直接返回 OpenResty 404 的问题。
+- 保留 `/install/setup`、`/install/progress`、`/install/cleanup` 作为规范无扩展名动作路由；仅当服务器明确返回 HTTP 404/405 时，前端自动退回真实存在的 `/index.php?__aq_install=...` 白名单桥接。
+- `public/index.php` 只接受 `setup / progress / cleanup` 三个固定桥接动作，并继续分流到根目录 Installer 私有实现；不会公开 `install/*.php` 物理文件。
+- 进度轮询一旦确认需要桥接，后续 600ms 轮询直接使用桥接地址，避免持续制造 404 请求；事务令牌仍只通过请求头传递，不进入 URL。
+- 增加 HTTP 路由与 OpenResty 回归测试，覆盖 setup/progress 物理前端桥接与安装后硬锁。
+
+
+## 0.1.32 Installer 管理员密码区视觉与重复逻辑收口
+
+- 修复移动端密码输入框同时出现浏览器原生“小眼睛”和 Installer 自定义“显示/隐藏”按钮导致重叠的问题。
+- 删除 Installer 自定义密码显隐按钮、对应 JavaScript、运行时文案和无用 CSS；数据库、Redis、管理员密码统一使用浏览器原生 `password` 控件能力，不再维护两套同功能逻辑。
+- 管理员密码强度从大块卡片收紧为单行“密码强度 + 四段轨道 + 当前等级”，输入前隐藏，固定只预留 18px，避免空密码时出现大块空白。
+- 强度颜色继续保持红 → 橙红 → 浅蓝 → 粉蓝，二次密码确认与服务器独立校验不变。
+- 新增回归规则，禁止后续重新引入 `data-toggle-password` / `input-action` / 第二套密码显示脚本。
+
+
+
+## 0.1.31 Installer 管理员表单与真实进度体验
+
+- 管理员用户名改为 1-64 个 Unicode 字符，支持单个中文字符；参考 Discuz 的成熟边界拒绝控制字符与 `% , * " < > & '` 等高风险分隔符。
+- 管理员密码增加二次确认字段；服务器在保存站点配置时再次校验两次密码完全一致，确认值不会进入复核页或长期保存。
+- 密码强度组件默认隐藏，首次输入后才显现；使用固定预留槽避免显现时把后续页面内容向下顶。
+- 四档密码强度颜色按“红 → 橙红 → 浅蓝 → 粉蓝”变化，并保留 8-128 字符服务器硬边界。
+- 正式安装百分比移动到进度条上方居中，进度条下方增加“程序正在安装，很快就好啦！”提示，并保留真实任务状态文本。
+- 正式安装视觉百分比仍以服务器真实任务节点为上限；前端只用 `requestAnimationFrame` 在已确认区间内平滑补间，整体节奏由慢到快，绝不自行跑过服务器真实进度。
+- 移动端、触控设备与 `prefers-reduced-motion` 均保留响应式与性能降级。
+
+
+## 0.1.30 管理后台基础
+
+- `/admin` 从占位入口升级为真实管理后台：支持管理员登录、安全退出与 Dashboard。
+- 后台认证统一经过 User Module，不在 Admin 内重复查询 `users` 表；管理员角色与账号状态会在受保护请求中重新确认。
+- 登录接入统一 Session、CSRF、Session ID 轮换、空闲/绝对超时，以及基于共享 Cache 的跨 PHP-FPM Worker 限流。
+- Dashboard 只展示真实可检测状态：用户数量、数据库、缓存、PHP、OPcache、Redis、Swoole、Imagick、Storage、磁盘空间与 Installer 安全状态。
+- 后台继续复用 AqTpl 与唯一官方静态资源目录：`public/static/css/admin.css`、`public/static/js/admin.js`，没有建立第二套后台资源体系。
+- Core Cache 增加原子 `increment()`；FileCache 使用文件锁，RedisCache 使用原子操作，为登录限流和后续计数能力提供统一基础。
+- 修复 Module `src/` 自动加载边界与 AqTpl 条件表达式变量识别问题，并加入后台认证回归测试。
+
+## 0.1.29 OpenResty Installer 无扩展名动作路由
+
+- 修复 `public/` 作为 Web Root 时，OpenResty/Nginx 的 PHP 正则 location 抢占 `/install/*.php` 公开动作 URL 的问题。
+- Installer 公开动作统一改为 `POST /install/setup`、`GET /install/progress`、`POST /install/cleanup`，全部先进入 `public/index.php`，再分流到根目录 Installer 私有实现文件。
+- 安装失败反馈增加 HTTP 状态与有限服务器响应摘要，便于定位 404、422、502 等真实服务器问题。
+
+## 0.1.28 Installer 私有进度轮询
+
+- 正式安装不再依赖 OpenResty/FastCGI 即时转发 NDJSON；改为主安装 POST 与私有进度轮询两条独立通道。
+- 安装任务开始后释放 PHP Session 锁，浏览器约每 600ms 读取一次服务器真实任务节点，1%–100% 仍由数据库探测、Migration、设置、管理员和配置激活等真实工作推进。
+- 主连接中断时不会立即误判失败，浏览器继续读取服务器状态；PHP 致命错误也会留下明确错误态。
+- 进度事务令牌与 Installer Session 绑定，并通过请求头发送，不进入 URL、History 或访问日志。
+
+## 0.1.27 Installer 统一可视舞台
+
+- Installer 标准步骤统一使用同一套桌面外壳：最大宽度 1340px、最大高度 960px，并随真实视口安全收缩；不再只有环境检测页单独放大。
+- 许可、环境检测、数据库、站点/管理员、复核、安装中与完成页统一使用最大 1080px 内容舞台，步骤切换时外壳宽高和内容密度保持一致。
+- 标准内容区统一扩大上下/左右可视空间，优先在 1080P / 2K 一次显示更多字段和卡片；只有真实内容超过剩余高度时才使用内部滚动。
+- 环境检测继续保留紧凑卡片间距与底栏错误提示，但不再拥有独立外壳尺寸，避免单页特例逐渐形成多套 CSS。
+- 短屏桌面统一按 `100svh` 收缩，底部操作栏继续固定；移动端和真实触控设备保持原有单列稳定渲染。
+- 新增 `tests/installer-unified-stage.php`，禁止后续重新给某一个步骤单独设置外壳宽高。
+
+## 0.1.18 Installer 安装许可说明
+
+- 根目录 `LICENSE` 从开发阶段两行占位说明扩展为完整安装许可与使用说明，Installer 许可页直接读取同一份文件，不维护第二套协议正文。
+- 协议按“当前许可范围 → 数据与运营责任 → 源码/品牌边界 → 安装与安全 → 数据迁移 → 扩展/AEC → 隐私与外部服务 → 供应链安全 → 风险说明 → 升级与安装确认”组织。
+- 当前 0.1.x 仍明确标记为开发验证阶段，不擅自写死尚未冻结的最终商业授权、收费、品牌保留或再发布方案。
+- 明确 Installer 的 10 秒/滚动机制只负责确认阅读状态，**不会自动接受协议**；最终仍必须由用户点击“同意并继续”。
+- Installer Smoke Test 增加许可正文长度、关键章节和“阅读不等于同意”规则检查，防止后续又退回空协议或占位文本。
+
+## 推荐运行环境
+
+- PHP 8.2 或更高版本。
+- 主数据库支持 MySQL、MariaDB、PostgreSQL；Installer 会根据服务器已安装的 PDO 驱动开放对应选项。
+- 必需扩展：PDO、OpenSSL、Mbstring、JSON、Fileinfo；数据库至少需要 PDO_MySQL 或 PDO_PGSQL 其中之一。
+- 推荐：OPcache；可选：Redis、GD 或 Imagick。
+
+## 部署
+
+推荐将 Web Root 指向 `public/`，这样 `source/`、`modules/`、`config/`、`storage/`、`vendor/` 与 `aq-config.php` 默认不会被浏览器直接访问。
+
+1. 上传源码。
+2. 将站点 Web Root 指向 `public/`。
+3. 浏览器访问站点，未安装时进入 Installer。
+4. 欢迎页开始安装，阅读并接受许可说明。
+5. 通过环境检测后先选择 MySQL / PostgreSQL / MariaDB 主数据库，可选 Redis 缓存，再填写连接、站点和管理员信息。
+6. 安装完成后生成 `aq-config.php`。
+7. 确认首页运行正常后删除根目录 `install/`。
+
+## 重要边界
+
+- `aq-config.php` 是站点实例配置，升级永不覆盖。
+- `install/` 只负责首次安装；后续升级由 Core Update 体系处理。
+- 正常运行静态资源统一放在 `public/static/`。
+- AqTpl 源 View 虽然使用 `.php` 后缀，但禁止原生 PHP 标签，只允许 HTML + AqTpl 语法。
+- 用户持久文件位于 `storage/uploads/` 与 `storage/private/`。
+- 开发包与正式包由同一源码构建；正式包不包含 `docs/`、`tests/`、`tools/`、`.agent-skills/` 等开发内容。
+
+
+
+## 0.1.15 Installer 全局可读性
+
+- Installer 不再用 8px～11px 的极小文字压缩页面；正文、辅助说明、卡片标题、环境检测项、按钮、底栏和数据库配置统一提升字号层级。
+- 输入框、按钮与语言选择器同步提高控件高度，桌面端更易读；手机输入框继续保持 16px，避免聚焦时浏览器自动缩放。
+- 大屏空间不足时由 Installer 内容区自然滚动，不再通过缩小字体换取“全部塞进一屏”。
+- 修复表单内 `name="action"` 覆盖 `form.action` DOM 属性导致 History URL 出现 `/[object HTMLInputElement]?step=...` 的问题。
+
+## 0.1.14 Installer 欢迎页布局
+
+- 欢迎页的 PHP / AqTide / OS 运行信息现在属于欢迎主卡自身，不再固定在浏览器视口底部。
+- 大屏下主卡与运行信息作为完整视觉组整体居中，避免无意义的大面积纵向空白。
+- 移动端继续使用稳定型静态玻璃降级，不改变既有触控设备刷新与输入稳定策略。
+
+## 0.1.12 数据平台基础
+
+- 数据库：MySQL / MariaDB / PostgreSQL 继续通过统一 Adapter 与 Transfer 工作，新增版本化 Migration 记录。
+- 统一身份：建立外部应用注册和外部身份映射基础，后续 OAuth2/OIDC/SSO 在此之上实现。
+- 数据交换：建立 Connector 注册边界，后续 Discuz/UCenter、WordPress 等导入器不会污染 Core。
+- 数据订阅：新增 Topic + Outbox 持久化，为 Search、AI 索引和外部同步准备统一链路。
+
+详细功能变化请查看 `updata-log.md`。
+
+
+## 0.1.13 AqTideEC 客户端
+
+AqTide 0.1.13 开始接入独立的 **AqTideEC（AEC）扩展中心协议**：
+
+- `StoreClient` 读取 AEC 目录和兼容更新元数据；正式源必须 HTTPS，本地 `localhost/.test` 可使用 HTTP。
+- `PackageInstaller` 下载后必须再次校验 SHA-256、AEC Key ID 和 Ed25519 签名，不能因为包来自官方中心就跳过本地验证。
+- 安装前再次检查 ZIP 路径穿越、符号链接、保留系统路径和二进制制品。
+- 0.1.13 第一阶段只开放 `plugin` 与 `theme` 的本地安装；AqUnit/Preset/Language/Connector 先由 AEC 协议发现，不提前创建未冻结的本地目录。
+- AEC 地址、公钥和 Key ID 放在实例 `aq-config.php` 的 `extension_center` 节点，正式发行源码不硬编码任何官方域名。
+
+CLI：
+
+```bash
+php bin/aqtide extension:center:status
+php bin/aqtide extension:center:search --q=forum --type=plugin
+php bin/aqtide extension:center:install --slug=forum-tools
+```

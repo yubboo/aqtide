@@ -1,0 +1,17 @@
+{
+    "version": 1,
+    "name": "forum-home",
+    "title": "论坛首页预设",
+    "units": [
+        {
+            "type": "forum/board-list",
+            "attrs": {}
+        },
+        {
+            "type": "forum/thread-list",
+            "attrs": {
+                "limit": 20
+            }
+        }
+    ]
+}

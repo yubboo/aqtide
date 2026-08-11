@@ -1,0 +1,47 @@
+/*
+ * AqTide 公共基础样式。
+ */
+
+/* ==================== 开始：基础变量 ==================== */
+:root {
+    --aq-color-primary: #1677ff;
+    --aq-color-bg: #f6f8fb;
+    --aq-color-surface: #ffffff;
+    --aq-color-text: #172033;
+    --aq-color-muted: #6b7280;
+    --aq-border: #e6eaf0;
+    --aq-radius: 12px;
+    --aq-shadow: 0 10px 30px rgba(20, 32, 51, .08);
+}
+/* ==================== 结束：基础变量 ==================== */
+
+/* ==================== 开始：页面基础 ==================== */
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+body {
+    margin: 0;
+    background: var(--aq-color-bg);
+    color: var(--aq-color-text);
+    font: 16px/1.65 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+a { color: inherit; text-decoration: none; }
+.aq-shell { width: min(1280px, calc(100% - 32px)); margin: 0 auto; }
+.aq-header, .aq-footer { background: var(--aq-color-surface); border-bottom: 1px solid var(--aq-border); }
+.aq-header__inner { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.aq-brand { font-weight: 800; font-size: 20px; }
+.aq-nav { display: flex; flex-wrap: wrap; gap: 18px; }
+.aq-footer { margin-top: 48px; padding: 24px 0; border-top: 1px solid var(--aq-border); border-bottom: 0; color: var(--aq-color-muted); }
+.aq-page { padding: 40px 0; }
+.aq-hero { padding: 72px 0 38px; }
+.aq-hero h1 { margin: 8px 0; font-size: clamp(34px, 6vw, 64px); line-height: 1.08; }
+.aq-kicker { color: var(--aq-color-primary); font-weight: 700; letter-spacing: .08em; }
+.aq-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.aq-card { padding: 24px; background: var(--aq-color-surface); border: 1px solid var(--aq-border); border-radius: var(--aq-radius); box-shadow: var(--aq-shadow); }
+.aq-card h2 { margin-top: 0; }
+.aq-content { background: var(--aq-color-surface); border: 1px solid var(--aq-border); border-radius: var(--aq-radius); padding: 24px; }
+.aq-error { min-height: 100vh; display: grid; place-content: center; text-align: center; }
+@media (max-width: 760px) {
+    .aq-grid { grid-template-columns: 1fr; }
+    .aq-header__inner { align-items: flex-start; flex-direction: column; padding: 16px 0; }
+}
+/* ==================== 结束：页面基础 ==================== */

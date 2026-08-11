@@ -1,0 +1,13 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+/**
+ * AqTide CLI 统一入口。
+ */
+
+// ==================== 开始：Application 启动 ====================
+$app = require dirname(__DIR__) . '/app.php';
+
+exit(\AqTide\App\Console\Console::run($app, $argv));
+// ==================== 结束：Application 启动 ====================

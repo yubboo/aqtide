@@ -1,0 +1,13 @@
+{
+    "name": "aqtide/aqtide",
+    "description": "AqTide 开发依赖清单。AqTide 自研 Core/Module 不依赖 Composer 才能自动加载。",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.2"
+    },
+    "config": {
+        "sort-packages": true,
+        "optimize-autoloader": true
+    }
+}

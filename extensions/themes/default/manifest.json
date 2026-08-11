@@ -1,0 +1,58 @@
+{
+    "schema": 1,
+    "id": "default",
+    "name": "AqTide Default",
+    "version": "0.1.39",
+    "author": "AqTide",
+    "description": "AqTide 官方默认主题。",
+    "parent": null,
+    "requires": "0.1.0",
+    "supports": {
+        "site": true,
+        "user": true,
+        "blog": true,
+        "forum": true,
+        "ai": true,
+        "diy": true,
+        "darkMode": true,
+        "responsive": true
+    },
+    "design": {
+        "layout": {
+            "contentWidth": "1280px",
+            "readingWidth": "760px"
+        },
+        "colors": {
+            "primary": "#1677ff",
+            "background": "#f6f8fb",
+            "surface": "#ffffff",
+            "text": "#172033"
+        },
+        "typography": {
+            "baseSize": "16px",
+            "lineHeight": 1.6
+        },
+        "spacing": {
+            "small": "8px",
+            "medium": "16px",
+            "large": "24px"
+        },
+        "radius": {
+            "small": "6px",
+            "medium": "10px",
+            "large": "16px"
+        }
+    },
+    "areas": [
+        {
+            "name": "site.home.main",
+            "title": "首页主体",
+            "defaultPreset": "site-home"
+        },
+        {
+            "name": "forum.home.main",
+            "title": "论坛首页主体",
+            "defaultPreset": "forum-home"
+        }
+    ]
+}

@@ -1,0 +1,156 @@
+<?php
+declare(strict_types=1);
+
+namespace AqTide\Core\Template;
+
+use AqTide\Core\Asset;
+use AqTide\Core\Event;
+use AqTide\Core\I18n;
+use AqTide\Core\Routing\Router;
+use AqTide\Core\Security\Csrf;
+
+/**
+ * AqTpl 运行时。
+ *
+ * 只向主题暴露经过白名单设计的能力，不暴露数据库、容器和站点密钥。
+ */
+final class Runtime
+{
+    private ?Template $template = null;
+
+    public function __construct(
+        private readonly I18n $i18n,
+        private readonly Asset $asset,
+        private readonly Router $router,
+        private readonly Event $event,
+        private readonly Csrf $csrf
+    ) {
+    }
+
+    public function bindTemplate(Template $template): void
+    {
+        $this->template = $template;
+    }
+
+    /**
+     * 读取安全 View Context 的点分路径。
+     *
+     * @param array<string, mixed> $context
+     */
+    public function value(array $context, string $path): mixed
+    {
+        $value = $context;
+
+        foreach (explode('.', $path) as $segment) {
+            if (is_array($value) && array_key_exists($segment, $value)) {
+                $value = $value[$segment];
+                continue;
+            }
+
+            if (is_object($value) && isset($value->{$segment})) {
+                $value = $value->{$segment};
+                continue;
+            }
+
+            return null;
+        }
+
+        return $value;
+    }
+
+    public function output(mixed $value, bool $safeRequested = false): string
+    {
+        // ===== HTML 安全输出：开始 =====
+        if ($value instanceof SafeHtml) {
+            return $value->value();
+        }
+
+        // |safe 只表示“允许可信 HTML 对象直出”，普通字符串仍然转义。
+        unset($safeRequested);
+
+        if ($value === null) {
+            return '';
+        }
+
+        if (is_bool($value)) {
+            $value = $value ? '1' : '';
+        }
+
+        if (!is_scalar($value) && !$value instanceof \Stringable) {
+            return '';
+        }
+
+        return htmlspecialchars(
+            (string) $value,
+            ENT_QUOTES | ENT_SUBSTITUTE,
+            'UTF-8'
+        );
+        // ===== HTML 安全输出：结束 =====
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    public function view(string $logical, array $context): SafeHtml
+    {
+        if ($this->template === null) {
+            throw new \RuntimeException('AqTpl Runtime 尚未绑定 Template。');
+        }
+
+        return new SafeHtml($this->template->render($logical, $context));
+    }
+
+    public function text(string $key): string
+    {
+        return $this->i18n->text($key);
+    }
+
+    public function asset(string $path): string
+    {
+        return $this->asset->url($path);
+    }
+
+    public function route(string $name): string
+    {
+        return $this->router->url($name);
+    }
+
+    public function hook(string $name): SafeHtml
+    {
+        return new SafeHtml($this->event->renderHook($name));
+    }
+
+    /**
+     * 渲染 AqDIY Area。
+     *
+     * 0.1.0 先通过独立 Area Hook 保留稳定扩展点，后续 AqDIY 会在此接入
+     * AqUnit Document 与数据库保存的页面布局。
+     */
+    public function area(string $name): SafeHtml
+    {
+        return new SafeHtml($this->event->renderHook('area.' . $name));
+    }
+
+    public function csrf(): SafeHtml
+    {
+        return $this->csrf->field();
+    }
+
+    /**
+     * 将可遍历值转换为数组，供 AqTpl each 使用。
+     *
+     * @return array<mixed>
+     */
+    public function iterable(mixed $value): array
+    {
+        if (is_array($value)) {
+            return $value;
+        }
+
+        if ($value instanceof \Traversable) {
+            return iterator_to_array($value);
+        }
+
+        return [];
+    }
+}

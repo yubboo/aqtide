@@ -1,0 +1,18 @@
+# AqTide Apache Rewrite
+# ==================== 开始：统一入口 ====================
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L]
+</IfModule>
+# ==================== 结束：统一入口 ====================
+
+# ==================== 开始：基础安全 Header ====================
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+# ==================== 结束：基础安全 Header ====================
