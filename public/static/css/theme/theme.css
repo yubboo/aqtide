@@ -1,0 +1,48 @@
+/*
+ * AqTide 全局主题变量。
+ *
+ * 主要职责：
+ * - 提供 light / dark / system 可复用的语义色彩变量。
+ * - 为 Installer、前台主题和后台提供相同的主题状态契约。
+ *
+ * 关联文件：
+ * - /public/static/js/theme/theme-boot.js
+ * - /public/static/js/theme/theme-mode.js
+ * - /install/static/install.css
+ */
+
+:root {
+    color-scheme: light;
+    --aq-theme-page-start: #f7fbff;
+    --aq-theme-page-end: #fbf9ff;
+    --aq-theme-page-glow: rgba(255, 255, 255, .98);
+    --aq-theme-panel: rgba(255, 255, 255, .64);
+    --aq-theme-panel-soft: rgba(255, 255, 255, .46);
+    --aq-theme-panel-strong: rgba(255, 255, 255, .76);
+    --aq-theme-border: rgba(255, 255, 255, .88);
+    --aq-theme-text: #263248;
+    --aq-theme-text-secondary: #687384;
+    --aq-theme-text-muted: #8d96a4;
+    --aq-theme-accent: #4f75d8;
+    --aq-theme-accent-soft: rgba(108, 148, 218, .12);
+    --aq-theme-shadow: rgba(61, 84, 120, .09);
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --aq-theme-page-start: #101722;
+    --aq-theme-page-end: #171321;
+    --aq-theme-page-glow: rgba(43, 59, 82, .68);
+    --aq-theme-panel: rgba(24, 32, 45, .72);
+    --aq-theme-panel-soft: rgba(27, 36, 51, .58);
+    --aq-theme-panel-strong: rgba(31, 42, 58, .84);
+    --aq-theme-border: rgba(183, 207, 238, .16);
+    --aq-theme-text: #edf3fb;
+    --aq-theme-text-secondary: #b2bfd0;
+    --aq-theme-text-muted: #8290a4;
+    --aq-theme-accent: #9bbcff;
+    --aq-theme-accent-soft: rgba(123, 165, 235, .18);
+    --aq-theme-shadow: rgba(0, 0, 0, .28);
+}
+
+/* 只在首屏已经完成后启用过渡，避免硬刷新看到主题变量逐项落位。 */

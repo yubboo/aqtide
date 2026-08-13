@@ -11,7 +11,7 @@ use ZipArchive;
 /**
  * AEC Package 本地验证与安装器。
  *
- * 0.1.52 只安装 plugin / theme；其他 AEC 扩展类型先能被目录发现，但不提前创建未冻结的本地目录体系。
+ * 0.1.54 只安装 plugin / theme；其他 AEC 扩展类型先能被目录发现，但不提前创建未冻结的本地目录体系。
  */
 final class PackageInstaller
 {
@@ -141,7 +141,7 @@ final class PackageInstaller
                 throw new RuntimeException('AEC Package ID 无效。');
             }
             if (!in_array($type, self::INSTALLABLE_TYPES, true)) {
-                throw new RuntimeException('AqTide 0.1.52 暂未开放该 AEC 扩展类型的本地安装：' . $type);
+                throw new RuntimeException('AqTide 0.1.54 暂未开放该 AEC 扩展类型的本地安装：' . $type);
             }
             if ($type === 'plugin' && $zip->locateName('plugin.php') === false) {
                 throw new RuntimeException('Plugin Package 根目录缺少 plugin.php。');
@@ -179,7 +179,7 @@ final class PackageInstaller
         $parent = $type === 'theme' ? $this->root . '/extensions/themes' : $this->root . '/extensions/plugins';
         $destination = $parent . '/' . $id;
         if (file_exists($destination)) {
-            throw new RuntimeException('该扩展已经存在；0.1.52 暂不执行覆盖式更新，请先使用新站测试安装流程。');
+            throw new RuntimeException('该扩展已经存在；0.1.54 暂不执行覆盖式更新，请先使用新站测试安装流程。');
         }
         $staging = $this->root . '/storage/temp/aec-install-' . bin2hex(random_bytes(10));
         if (!mkdir($staging, 0770, true) && !is_dir($staging)) {

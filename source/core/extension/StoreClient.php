@@ -49,7 +49,7 @@ final class StoreClient
     {
         $query = http_build_query([
             'current' => $currentVersion,
-            'aqtide' => (string) $this->config->get('app.version', '0.1.52'),
+            'aqtide' => (string) $this->config->get('app.version', '0.1.54'),
             'php' => PHP_VERSION,
         ]);
         $response = $this->requestJson('/api/v1/extensions/' . rawurlencode($slug) . '/update?' . $query);
@@ -77,7 +77,7 @@ final class StoreClient
                 'timeout' => 20,
                 'follow_location' => 0,
                 'ignore_errors' => false,
-                'header' => "User-Agent: AqTide/" . $this->config->get('app.version', '0.1.52') . " AEC-Client/1\r\nAccept: application/zip\r\n",
+                'header' => "User-Agent: AqTide/" . $this->config->get('app.version', '0.1.54') . " AEC-Client/1\r\nAccept: application/zip\r\n",
             ],
             'ssl' => [
                 'verify_peer' => true,
@@ -131,7 +131,7 @@ final class StoreClient
                 'timeout' => 8,
                 'follow_location' => 0,
                 'ignore_errors' => true,
-                'header' => "User-Agent: AqTide/" . $this->config->get('app.version', '0.1.52') . " AEC-Client/1\r\nAccept: application/json\r\n",
+                'header' => "User-Agent: AqTide/" . $this->config->get('app.version', '0.1.54') . " AEC-Client/1\r\nAccept: application/json\r\n",
             ],
             'ssl' => [
                 'verify_peer' => true,

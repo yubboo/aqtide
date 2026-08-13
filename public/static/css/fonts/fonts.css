@@ -1,0 +1,13 @@
+/**
+ * AqTide 公共字体引用入口。
+ *
+ * 主要职责：
+ * - 按需汇总字体包自身样式；字体包 CSS 与字体文件保持在同一 fonts 子目录内。
+ *
+ * 关联文件：
+ * - /public/static/fonts/
+ * - /install/template/page.php
+ */
+@import url("/static/fonts/alibaba/alibaba.css");
+@import url("/static/fonts/fontawesome/fontawesome.css");
+@import url("/static/fonts/pixel-lcd-7/pixel-lcd-7.css");

@@ -1,0 +1,229 @@
+---
+name: aqtide-project
+description: AqTide 项目专用开发、调试、评审和双包发布 Skill。处理 PHP Core、Module、Theme、Plugin、Installer、Vue Admin、Settings、Permission、Public API、Bug 修复、版本升级或打包时使用。
+---
+
+# AqTide Project Skill
+
+> **文件说明：这是 AqTide Agent 的执行手册。**规则真源在 `/AGENTS.md` 与 `/docs/rules/`，本 Skill 负责确保每次开发真的按规则执行，而不是只“知道规则”。
+
+## A. 每次任务第一步
+
+按顺序读取：
+
+1. `/AGENTS.md`
+2. 紧接着读取 `/.agent-skills/` 下全部 `SKILL.md`，包括当前看似与任务无关的本地 Skill；目录新增 Skill 后自动纳入此步骤。
+3. `/docs/rules/principles.md`
+4. `/docs/rules/development.md`
+5. `/bug.md`
+6. 与任务相关的 `/docs/rules/code.md`、`review.md`、`version.md`、`package.md`
+7. 相关源码、调用方、测试
+
+**禁止**根据以前聊天中的路径/架构直接修改；仓库当前源码才是事实来源。
+
+## B. 写代码前四大原则检查
+
+任何非平凡代码先回答：
+
+### 1. DRY / 避免重复
+- 项目里已有同职责实现吗？
+- 能增强现有能力就不再做第二套。
+- 不为了表面相似强行抽象不同变化原因的逻辑。
+
+### 2. SRP / 单一职责
+- 这个文件主要职责能一句话说清吗？
+- 是否把不相关功能塞在一起？
+- 是否反过来拆得太细，一个完整功能散成五六个微文件？
+
+### 3. 高内聚、低耦合
+- 同一能力是否放在一起？
+- 调用方是否只依赖稳定接口，而不是内部文件布局？
+- 修改一个模块是否会无故牵连其他模块？
+
+### 4. OCP / 开闭原则
+- 新能力能否通过 Module / Plugin / Theme / Settings / Capability / Event / Hook 扩展？
+- 已验收稳定代码能否保持最小修改？
+- 如果是 Bug / 安全根因，必须修源头，不能为了 OCP 拒绝正确修改。
+
+## C. 修改边界
+
+动代码前在心里或工作记录中明确：
+
+- **允许改动项**：用户本次点名的功能、关联测试、必要规则/日志。
+- **冻结项**：没有要求变化的 UI、交互、API 契约、数据流、性能基线、Installer 已验收流程。
+
+如果实现必须越过冻结项，先说明原因，不自行扩大需求。
+
+## D. 文件和目录怎么放
+
+### 目录
+- 根/功能目录保留少量入口文件，例如 `Module.php`、`routes.php`、主 Service。
+- 其余按真实子能力放一层清楚子目录。
+- 不允许所有文件无限平铺；也不允许五六层空目录。
+- 每个文件夹只管自己的能力，业务和基础设施不混放。
+
+### 文件粒度
+- 一个文件能清楚完成一个完整功能，就保持一个文件。
+- 只有出现独立业务意义/生命周期/安全边界/可替换实现时才拆。
+- 短语义名优先，如 `LicenseGrant.php` / `LicenseRevoke.php`。
+- 同一连续实现可用 `License.php` / `LicenseOne.php` / `LicenseTwo.php`。
+- One/Two 不能跨职责；超过少量连续文件时重新评审边界。
+
+### 公共静态资源
+- `/public/static/` 顶层只允许 `admin/`、`css/`、`fonts/`、`image/`、`js/`、`vendor/` 这些职责目录，不得平铺文件。
+- CSS 只放 `css/`、浏览器 JS 只放 `js/`、图片只放 `image/`；**完整字体包是例外**，`fonts/{包名}/` 可以同时保存该包的字体二进制、官方/适配 CSS 与说明。
+- 同类资源按真实来源/能力分一层稳定子目录，禁止无限平铺；字体公共入口固定为 `css/fonts/fonts.css`，它只引用各 `fonts/{包名}/` 的字体包 CSS，不拆分字体包。
+- 公共样式跨目录引用使用 `/static/...` Web Root 绝对路径，避免用多层 `../../..` 绑定目录层级；字体包内部的同目录文件可使用简短相对路径。
+- 字体包目录名不带下载项目编号或版本号。升级直接覆盖稳定目录内的字体文件和对应 CSS，调用页面始终引用 `css/fonts/fonts.css`，不改业务代码。
+- 本机安装字体不能成为线上依赖；部署需要的字体必须在项目 `public/static/fonts/` 内。
+
+## E. 注释硬规则
+
+### 文件头
+关键 PHP / JS / CSS / Vue / Markdown 文件必须先告诉维护者：
+
+- 这是什么文件；
+- 主要职责；
+- 直接关联文件；
+- 必要时补安全边界/调用方。
+
+### 流程注释
+复杂逻辑使用**完全同名**的成对标记：
+
+```php
+// ==================== 开始：权限写入 ====================
+...
+// ==================== 结束：权限写入 ====================
+```
+
+```css
+/* ==================== 开始：Installer 欢迎页 ==================== */
+...
+/* ==================== 结束：Installer 欢迎页 ==================== */
+```
+
+缺一边、标题不一致都视为不合格。简单代码不滥用大段注释。
+
+## F. AqTide 架构固定边界
+
+- 不迁移 Laravel / Hyperf。
+- Core 只基础设施；Forum / Blog / AI 属于 Module。
+- 前台 PHP SSR Theme + AqTpl；Theme 不做业务/数据库。
+- Vue 只做后台，源码 `/admin/`，构建 `/public/static/admin/`。
+- APP 只依赖 Public API，不建立 App Theme。
+- Settings / Permission / Security / i18n 等只能一套主实现。
+- 自定义后台入口最终属于 Settings Platform 安全设置。
+
+## G. Bug 修复流程
+
+1. 先搜索 `/bug.md` 的现象、关键字、错误码、涉及文件。
+2. 如果有历史条目，先验证根因是否相同，不机械复制旧补丁。
+3. 定位真实根因，禁止通过删功能、关闭动画、吞异常、放宽权限来“让问题消失”。
+4. 修复后新增/更新回归测试。
+5. 把本次 Bug 按模板追加到 `/bug.md`，并使用稳定的“问题家族前缀-序号”编号，例如 `WELCOME-FLICKER-1`。
+
+编号规则：标题必须使用“英文稳定编号 + 中文问题说明 + 版本号”，例如 `WELCOME-FLICKER-1（安装器欢迎页/主内容区/闪屏/抖动类）— 首帧内容闪动（0.1.54）`；中文说明写明页面、位置和现象类别。同一类现象或根因继续沿用英文前缀递增，不同问题重新建立新前缀；编号不得复用。
+
+Bug 条目必须能让下一位维护者快速知道：**哪里坏、为什么坏、改哪里、怎么验证。**
+
+## H. 文档规则
+
+`docs/` 根只留 `README.md` 索引：
+
+```text
+rules/      当前规则
+arch/       架构/数据/性能
+guide/      部署/使用
+installer/  安装器专项
+history/    audit/UI review/dev log
+```
+
+新增 Markdown：
+- 文件名短、职责直接；
+- 第一行写 `<!-- 文件说明：... -->`；
+- 历史文档放 history，不拿历史结论覆盖当前规则。
+
+## I. 版本和日志流程
+
+版本：
+
+```text
+0.1.0 ... 0.1.100 -> 0.2.0
+0.2.0 ... 0.2.100 -> 0.3.0
+```
+
+每版本同步：
+
+- `/updata-log.md`：用户可读，dev/release 都有。
+- `/updata-log-dev.md`：开发细节，仅 dev。
+- `/bug.md`：真实 Bug 修复知识库，仅 dev。
+- `/docs/history/dev-log.md`：长期开发历史。
+
+版本 fallback / README / LICENSE / Vue package 等按 `/docs/rules/version.md` 检查。
+
+## J. 双包发布
+
+**每个版本都必须产出：**
+
+```text
+AqTide-{version}-dev.zip
+AqTide-{version}-release.zip
+```
+
+正式包必须从同一源码白名单生成，不允许手工维护第二份 release 源码。
+
+release 禁止带：
+
+- AGENTS.md / .agent-skills
+- docs / tests / tools
+- admin Vue 源码 / node_modules
+- updata-log-dev.md / bug.md
+- composer.json / Git 元数据 / 开发缓存
+
+release 必须保留 `/updata-log.md`。
+
+## K. 性能检查
+
+- 新逻辑是否每请求扫描目录？
+- 是否重复查设置/数据库？
+- 是否能 Lazy Load？
+- 是否破坏 ClassMap / OPcache / manifest / 编译缓存？
+- 是否为了抽象增加大量无价值对象创建？
+
+性能优化不能绕过安全校验。
+
+## L. 安全检查
+
+- 外部输入是否校验/限制？
+- SQL 是否预处理？
+- HTML 是否默认转义？
+- Secret 是否可能进入日志/前端/缓存？
+- Admin 是否服务端逐请求 Permission？
+- CSRF / Session / Rate Limit 是否复用统一能力？
+- Package / Upload 是否做路径、MIME、签名和执行边界控制？
+
+## M. 完成前固定清单
+
+1. 检查 diff 是否只包含必要变化。
+2. 运行任务专项测试。
+3. 运行 `php tools/audit.php`。
+4. Vue 变化则运行 Admin build/check。
+5. 更新 `updata-log.md` + `updata-log-dev.md`。
+6. 有 Bug 修复则更新 `bug.md`。
+7. 更新版本号和历史 Audit。
+8. 从同源构建 release，并运行 release boundary。
+9. 生成准确命名的 dev/release ZIP。
+10. 最终汇报改了什么、为什么、关键文件、测试结果、剩余技术债。
+
+## N. 用户新增长期准则
+
+用户提出新的长期开发规范时，不允许只回复“记住了”。必须判断落点：
+
+- 总规则 -> `AGENTS.md`
+- 详细开发规则 -> `docs/rules/development.md` 或对应 rules 文件
+- Agent 流程 -> 本 `SKILL.md`
+- 可机器判断 -> 增强现有 `tools/check-*.php`
+- 新 Bug 经验 -> `bug.md`
+- 新版本变化 -> 两份 update log
+
+完成后再交付源码包。

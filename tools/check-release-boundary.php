@@ -12,12 +12,16 @@ if (!is_string($target) || !is_dir($target)) {
 }
 
 $forbidden = [
+    'AGENTS.md',
     'docs',
     'tests',
     'tools',
     'composer.json',
     '.gitignore',
     '.agent-skills',
+    'updata-log-dev.md',
+    'bug.md',
+    'admin',
 ];
 
 $errors = [];

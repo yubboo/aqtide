@@ -12,9 +12,11 @@ declare(strict_types=1);
  * - 对可疑的小文件爆炸给出审核提醒。
  *
  * 关联文件：
- * - /docs/DEVELOPMENT-RULES.md
- * - /docs/CODE-STANDARD.md
- * - /docs/CODE-REVIEW.md
+ * - /AGENTS.md
+ * - /.agent-skills/aqtide-project/SKILL.md
+ * - /docs/rules/development.md
+ * - /docs/rules/code.md
+ * - /docs/rules/review.md
  * - /tools/audit.php
  */
 
@@ -45,6 +47,7 @@ $allowedRootDirectories = [
 $allowedRootFiles = [
     '.gitignore',
     '.htaccess',
+    'AGENTS.md',
     'LICENSE',
     'README.md',
     'app.php',
@@ -52,6 +55,8 @@ $allowedRootFiles = [
     'autoload.php',
     'composer.json',
     'updata-log.md',
+    'updata-log-dev.md',
+    'bug.md',
 ];
 
 foreach (new DirectoryIterator($root) as $item) {
@@ -129,7 +134,7 @@ foreach ($restrictedRoots as $restrictedRoot) {
     }
 }
 
-$requiredStaticDirectories = ['admin', 'css', 'js', 'image', 'font', 'vendor'];
+$requiredStaticDirectories = ['admin', 'css', 'fonts', 'js', 'image', 'font', 'vendor'];
 $publicStatic = $root . '/public/static';
 if (!is_dir($publicStatic)) {
     $errors[] = '缺少官方公共静态资源根：/public/static/';

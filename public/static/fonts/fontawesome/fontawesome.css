@@ -1,0 +1,17 @@
+/**
+ * AqTide FontAwesome 图标字体。
+ *
+ * 主要职责：
+ * - 为页面提供本地 FontAwesome 字体族；图标字形由调用方按 Unicode 使用。
+ *
+ * 关联文件：
+ * - /public/static/css/fonts/fonts.css
+ */
+@font-face {
+    font-family: "AqTide FontAwesome";
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url("fontawesome-webfont.woff") format("woff"),
+        url("fontawesome-webfont.ttf") format("truetype");
+}

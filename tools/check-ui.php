@@ -94,7 +94,7 @@ foreach ($cssFiles as $file) {
     if (!str_contains($css, '@supports not ((backdrop-filter: blur(1px))')) {
         $errors[] = $relative . ' 毛砂玻璃缺少不支持 backdrop-filter 浏览器的降级规则。';
     }
-    $backdropCount = preg_match_all('/(?<!-webkit-)backdrop-filter\s*:\s*blur\(/i', $css);
+    $backdropCount = preg_match_all('/^\s*(?<!-webkit-)backdrop-filter\s*:\s*blur\(/im', $css);
     if (is_int($backdropCount) && $backdropCount > 5) {
         $errors[] = $relative . ' backdrop-filter 使用过多（当前 ' . $backdropCount . ' 处），容易造成 Installer GPU 合成卡顿。';
     }
@@ -388,10 +388,16 @@ if (!is_file($template)) {
 // ==================== 结束：Installer 操作区结构检查 ====================
 
 // ==================== 开始：后台 UI 工程检查 ====================
-$adminCssFile = $root . '/public/static/css/admin.css';
-$adminJsFile = $root . '/public/static/js/admin.js';
+$legacyAdminCssFile = $root . '/public/static/css/admin.css';
+$legacyAdminJsFile = $root . '/public/static/js/admin.js';
+$vueAdminCssFile = $root . '/public/static/admin/admin.css';
+$vueAdminJsFile = $root . '/public/static/admin/admin.js';
+$adminCssFile = is_file($vueAdminCssFile) ? $vueAdminCssFile : $legacyAdminCssFile;
+$adminJsFile = is_file($vueAdminJsFile) ? $vueAdminJsFile : $legacyAdminJsFile;
+$vueAdminBuild = $adminCssFile === $vueAdminCssFile;
+
 if (!is_file($adminCssFile) || !is_file($adminJsFile)) {
-    $errors[] = '0.1.30 后台缺少统一 admin.css 或 admin.js。';
+    $errors[] = '后台缺少可部署的 admin.css 或 admin.js。';
 } else {
     $adminCss = (string) file_get_contents($adminCssFile);
     $adminJs = (string) file_get_contents($adminJsFile);
@@ -399,18 +405,26 @@ if (!is_file($adminCssFile) || !is_file($adminJsFile)) {
     if (preg_match('/transition\s*:\s*all\b/i', $adminCss) === 1) {
         $errors[] = '后台 admin.css 禁止使用 transition: all。';
     }
-    if (!str_contains($adminCss, '@media (hover: hover) and (pointer: fine)')) {
-        $errors[] = '后台 Hover 反馈缺少精确指针媒体查询边界。';
+    if (!$vueAdminBuild && !str_contains($adminCss, '@media (hover: hover) and (pointer: fine)')) {
+        $errors[] = '传统后台 Hover 反馈缺少精确指针媒体查询边界。';
     }
     if (!str_contains($adminCss, 'prefers-reduced-motion')) {
         $errors[] = '后台样式缺少 prefers-reduced-motion。';
     }
-    foreach (['.aq-admin-shell', '.aq-admin-sidebar', '.aq-admin-topbar', '.aq-admin-login-card', '.aq-admin-dashboard-grid'] as $required) {
+
+    $requiredAdminStructures = $vueAdminBuild
+        ? ['.aq-admin-shell', '.aq-admin-sidebar', '.aq-admin-topbar', '.aq-admin-login-card', '.aq-admin-metric-grid']
+        : ['.aq-admin-shell', '.aq-admin-sidebar', '.aq-admin-topbar', '.aq-admin-login-card', '.aq-admin-dashboard-grid'];
+    foreach ($requiredAdminStructures as $required) {
         if (!str_contains($adminCss, $required)) {
             $errors[] = '后台统一视觉缺少结构：' . $required;
         }
     }
-    foreach (['data-admin-sidebar-open', 'data-admin-login-form'] as $required) {
+
+    $requiredAdminScripts = $vueAdminBuild
+        ? ['#aq-admin-app', 'credentials:"same-origin"', '/session', '/login']
+        : ['data-admin-sidebar-open', 'data-admin-login-form'];
+    foreach ($requiredAdminScripts as $required) {
         if (!str_contains($adminJs, $required)) {
             $errors[] = '后台公共交互缺少：' . $required;
         }

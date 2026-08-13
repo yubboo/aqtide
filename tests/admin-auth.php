@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.52 管理后台认证与 Dashboard 回归测试。
+ * AqTide 0.1.53 管理后台认证与 Dashboard 回归测试。
  *
  * 使用 SQLite 内存连接替代真实生产数据库，只验证应用层认证、Session、CSRF、
  * 限流、User Module 边界与后台模板；MySQL/PostgreSQL 真实 E2E 仍以实际部署测试为准。
@@ -308,7 +308,7 @@ $response = $app->router()->dispatch(new Request('GET', $adminDashboard));
 if ($response->status() !== 200 || !str_contains($response->content(), '"dashboard"')) {
     $errors[] = '超级管理员没有获得 Vue 后台 Dashboard 权限。';
 }
-// ==================== 结束：真实 Vue 后台路由认证 ====================
+// ==================== 结束：真实后台路由认证 ====================
 
 // ==================== 开始：临时文件清理 ====================
 $iterator = new RecursiveIteratorIterator(

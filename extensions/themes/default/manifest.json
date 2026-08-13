@@ -2,7 +2,7 @@
     "schema": 1,
     "id": "default",
     "name": "AqTide Default",
-    "version": "0.1.52",
+    "version": "0.1.53",
     "author": "AqTide",
     "description": "AqTide 官方默认主题。",
     "parent": null,

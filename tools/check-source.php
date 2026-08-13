@@ -40,6 +40,7 @@ foreach ($iterator as $file) {
 // ==================== 结束：PHP 语法检查 ====================
 
 // ==================== 开始：成对注释检查 ====================
+// 复杂流程允许多组，但每一组“开始/结束”标题必须完全一致；只比数量会漏掉配错标题。
 foreach ($iterator = new RecursiveIteratorIterator(
     new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)
 ) as $file) {
@@ -48,15 +49,24 @@ foreach ($iterator = new RecursiveIteratorIterator(
     }
 
     $text = (string) file_get_contents($file->getPathname());
+    preg_match_all('/开始：([^\r\n=*\/]+?)(?:\s*=+|\s*\*\/|\s*$)/u', $text, $starts);
+    preg_match_all('/结束：([^\r\n=*\/]+?)(?:\s*=+|\s*\*\/|\s*$)/u', $text, $ends);
 
-    // 只统计明确的流程注释标记，避免“开始安装”等普通业务文案被误判。
-    preg_match_all('/(?:开始：|：开始)/u', $text, $startMatches);
-    preg_match_all('/(?:结束：|：结束)/u', $text, $endMatches);
-    $start = count($startMatches[0]);
-    $end = count($endMatches[0]);
+    $countLabels = static function (array $labels): array {
+        $counts = [];
+        foreach ($labels as $label) {
+            $label = trim((string) $label);
+            if ($label === '') {
+                continue;
+            }
+            $counts[$label] = ($counts[$label] ?? 0) + 1;
+        }
+        ksort($counts);
+        return $counts;
+    };
 
-    if (($start > 0 || $end > 0) && $start !== $end) {
-        $errors[] = '“开始/结束”注释数量不一致：' . str_replace($root . DIRECTORY_SEPARATOR, '', $file->getPathname());
+    if ($countLabels($starts[1] ?? []) !== $countLabels($ends[1] ?? [])) {
+        $errors[] = '“开始/结束”注释必须成对且标题一致：' . str_replace($root . DIRECTORY_SEPARATOR, '', $file->getPathname());
     }
 }
 // ==================== 结束：成对注释检查 ====================

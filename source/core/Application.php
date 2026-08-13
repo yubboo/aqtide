@@ -69,7 +69,7 @@ final class Application
             (string) $this->config->get('app.fallback_locale', 'en-US')
         );
         $this->asset = new Asset(
-            (string) $this->config->get('app.version', '0.1.52')
+            (string) $this->config->get('app.version', '0.1.54')
         );
 
         $loader = new Loader(
@@ -393,7 +393,7 @@ final class Application
             'site' => [
                 'name' => $siteSettings['site.name'] ?? (string) $this->config->get('app.name', 'AqTide'),
                 'url' => $siteSettings['site.url'] ?? (string) $this->config->get('site.url', ''),
-                'version' => (string) $this->config->get('app.version', '0.1.52'),
+                'version' => (string) $this->config->get('app.version', '0.1.54'),
             ],
             'user' => [
                 'logged_in' => $loggedIn,

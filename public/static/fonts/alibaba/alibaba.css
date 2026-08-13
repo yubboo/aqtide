@@ -1,0 +1,29 @@
+/**
+ * AqTide 阿里 Iconfont 稳定调用入口。
+ *
+ * 主要职责：
+ * - 保持项目内图标字体族和调用类稳定；官方下载包只需更新同目录的 CSS 与字体文件。
+ *
+ * 关联文件：
+ * - /public/static/fonts/alibaba/iconfont.css
+ * - /public/static/css/fonts/fonts.css
+ */
+@import url("./iconfont.css");
+
+@font-face {
+    font-family: "AqTide Alibaba Iconfont";
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url("iconfont.woff2") format("woff2"),
+        url("iconfont.woff") format("woff"),
+        url("iconfont.ttf") format("truetype");
+}
+
+.aq-iconfont {
+    font-family: "AqTide Alibaba Iconfont" !important;
+    font-style: normal;
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}

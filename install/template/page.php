@@ -11,6 +11,28 @@ declare(strict_types=1);
 $currentStep = $steps[$step] ?? $steps[1];
 $allChecksPassed = aq_install_checks_passed($checks);
 $installAssetVersion = $version . '-' . (string) (@filemtime($root . '/install/static/install.js') ?: 0);
+$installFontsVersion = (string) (@filemtime($root . '/public/static/css/fonts/fonts.css') ?: 0);
+$installThemeVersion = (string) max(
+    @filemtime($root . '/public/static/css/theme/theme.css') ?: 0,
+    @filemtime($root . '/public/static/js/theme/theme-boot.js') ?: 0,
+    @filemtime($root . '/public/static/js/theme/theme-mode.js') ?: 0,
+);
+$installPublicAssetPrefix = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? '')) === realpath($root . '/public')
+    ? '/static'
+    : '/public/static';
+$welcomeClockNow = new DateTimeImmutable('now');
+$welcomeClockDay = (int) $welcomeClockNow->format('w');
+$welcomeClockWeekdays = [
+    'zh-CN' => ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'],
+    'zh-TW' => ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'],
+    'en-US' => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+];
+$welcomeClockWeekday = $welcomeClockWeekdays[$locale][$welcomeClockDay] ?? $welcomeClockWeekdays['zh-CN'][$welcomeClockDay];
+$welcomeClockEnglishWeekday = $welcomeClockWeekdays['en-US'][$welcomeClockDay];
+$welcomeClockWeekdayIndex = ['日', '一', '二', '三', '四', '五', '六'][$welcomeClockDay];
+$welcomeClockTime = $welcomeClockNow->format('H:i:s');
+$welcomeClockDate = $welcomeClockNow->format('Y-m-d');
+$welcomeClockDateTime = $welcomeClockNow->format('Y-m-d\TH:i:s');
 
 // $clang / $checklang / $dblang 已由 install/index.php 在入口作用域直接加载。
 // 模板只负责读取，不再自行寻找或加载语言文件。
@@ -103,17 +125,43 @@ $groupIcons = [
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="color-scheme" content="light">
+    <meta name="color-scheme" content="light dark">
     <meta name="robots" content="noindex,nofollow">
     <title><?= $clang['title'] ?></title>
     <script src="/install/static/install-boot.js?v=<?= aq_install_escape($installAssetVersion) ?>"></script>
+    <script src="<?= aq_install_escape($installPublicAssetPrefix) ?>/js/theme/theme-boot.js?v=<?= aq_install_escape($installThemeVersion) ?>"></script>
+    <?php if ($step === 1 && !$installed): ?>
+        <link rel="preload" href="<?= aq_install_escape($installPublicAssetPrefix) ?>/fonts/alibaba/iconfont.woff2" as="font" type="font/woff2" crossorigin>
+        <link rel="preload" href="<?= aq_install_escape($installPublicAssetPrefix) ?>/fonts/pixel-lcd-7/Pixel-LCD-7.woff" as="font" type="font/woff" crossorigin>
+    <?php endif; ?>
     <link rel="stylesheet" href="/install/static/install.css?v=<?= aq_install_escape($installAssetVersion) ?>">
+    <link rel="stylesheet" href="<?= aq_install_escape($installPublicAssetPrefix) ?>/css/theme/theme.css?v=<?= aq_install_escape($installThemeVersion) ?>">
+    <link rel="stylesheet" href="<?= aq_install_escape($installPublicAssetPrefix) ?>/css/fonts/fonts.css?v=<?= aq_install_escape($installFontsVersion) ?>">
 </head>
 <body data-step="<?= $step ?>">
-    <div id="installer-root" data-installer-root data-step="<?= $step ?>" class="<?= $checkRefreshRequested ? 'is-check-refresh' : '' ?>">
+    <div id="installer-root" data-installer-root data-step="<?= $step ?>" class="<?= $checkRefreshRequested ? 'is-check-refresh ' : '' ?><?= $step === 1 && !$installed ? 'welcome-fonts-pending' : '' ?>">
     <?php if ($step === 1 && !$installed): ?>
         <!-- ==================== 开始：安装欢迎页 ==================== -->
         <main class="welcome-page">
+            <button
+                class="theme-mode-toggle"
+                type="button"
+                data-theme-toggle
+                data-label-dark="<?= aq_install_escape($clang['theme_toggle_to_dark']) ?>"
+                data-label-light="<?= aq_install_escape($clang['theme_toggle_to_light']) ?>"
+                aria-pressed="false"
+                aria-label="<?= aq_install_escape($clang['theme_toggle_to_dark']) ?>"
+                title="<?= aq_install_escape($clang['theme_toggle_to_dark']) ?>"
+            >
+                <svg class="theme-mode-toggle__sun" viewBox="0 0 20 20" aria-hidden="true">
+                    <circle cx="10" cy="10" r="3.2"></circle>
+                    <path d="M10 1.8v2M10 16.2v2M1.8 10h2M16.2 10h2M4.2 4.2l1.4 1.4M14.4 14.4l1.4 1.4M15.8 4.2l-1.4 1.4M5.6 14.4l-1.4 1.4"></path>
+                </svg>
+                <svg class="theme-mode-toggle__moon" viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M15.8 12.9A6.7 6.7 0 0 1 7.1 4.2 6.8 6.8 0 1 0 15.8 12.9Z"></path>
+                </svg>
+                <span class="sr-only" data-theme-toggle-label><?= $clang['theme_toggle_to_dark'] ?></span>
+            </button>
             <details class="locale-menu locale-menu--welcome">
                 <summary class="locale-menu__trigger" aria-label="<?= $clang['language'] ?>">
                     <span class="locale-menu__mark" aria-hidden="true"><?= aq_install_escape($localeMarks[$locale] ?? '简') ?></span>
@@ -149,7 +197,7 @@ $groupIcons = [
                     <div class="welcome-actions">
                         <a class="button button--primary button--hero" href="<?= aq_install_escape(aq_install_url(2, $locale)) ?>">
                             <span><?= $clang['welcome_start'] ?></span>
-                            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h8M8.5 4.5 12 8l-3.5 3.5"/></svg>
+                            <span class="button--hero__icon aq-iconfont icon-aixin" aria-hidden="true"></span>
                         </a>
                         <span class="welcome-duration">
                             <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.4l2.2 1.3"/></svg>
@@ -166,6 +214,16 @@ $groupIcons = [
                             <span><?= $clang['welcome_safety_description'] ?></span>
                         </div>
                     </div>
+
+                    <section class="welcome-clock" data-welcome-clock aria-label="<?= aq_install_escape($clang['welcome_clock_label']) ?>">
+                        <time class="welcome-clock__time" data-clock-time datetime="<?= aq_install_escape($welcomeClockDateTime) ?>"><?= aq_install_escape($welcomeClockTime) ?></time>
+                        <div class="welcome-clock__meta">
+                            <span data-clock-weekday><?= aq_install_escape($welcomeClockWeekday) ?></span>
+                            <span class="welcome-clock__weekday-index" data-clock-weekday-index>(<?= aq_install_escape($welcomeClockWeekdayIndex) ?>)</span>
+                            <span data-clock-weekday-en><?= aq_install_escape($welcomeClockEnglishWeekday) ?></span>
+                        </div>
+                        <time class="welcome-clock__date" data-clock-date datetime="<?= aq_install_escape($welcomeClockDate) ?>"><?= aq_install_escape($welcomeClockDate) ?></time>
+                    </section>
                 </div>
                 <!-- ==================== 结束：欢迎页主要介绍 ==================== -->
 
@@ -973,6 +1031,7 @@ $groupIcons = [
             'installProgressBridgeUrl' => '/index.php?__aq_install=progress',
             'installCleanupBridgeUrl' => '/index.php?__aq_install=cleanup',
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></template>
+    <script src="<?= aq_install_escape($installPublicAssetPrefix) ?>/js/theme/theme-mode.js?v=<?= aq_install_escape($installThemeVersion) ?>" defer></script>
     <script src="/install/static/install.js?v=<?= aq_install_escape($installAssetVersion) ?>" defer></script>
 </body>
 </html>

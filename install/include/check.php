@@ -137,6 +137,9 @@ function aq_install_checks(string $root): array
         'install/static/install.css',
         'install/static/install.js',
         'install/static/install-boot.js',
+        'public/static/css/theme/theme.css',
+        'public/static/js/theme/theme-boot.js',
+        'public/static/js/theme/theme-mode.js',
         'install/template/page.php',
     ];
     $systemFileRows = aq_install_file_rows($root, $systemFiles, true);

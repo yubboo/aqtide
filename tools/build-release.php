@@ -9,7 +9,9 @@ declare(strict_types=1);
  */
 
 $root = dirname(__DIR__);
-$target = $argv[1] ?? ($root . '/../AqTide-release');
+$config = is_file($root . '/config/config_global.php') ? require $root . '/config/config_global.php' : [];
+$version = is_array($config) ? (string) ($config['app']['version'] ?? 'dev') : 'dev';
+$target = $argv[1] ?? ($root . '/../AqTide-' . $version . '-release');
 
 $allow = [
     'app.php',

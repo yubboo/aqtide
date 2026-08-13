@@ -46,7 +46,7 @@ final class Console
     {
         fwrite(
             STDOUT,
-            'AqTide ' . $app->config()->get('app.version', '0.1.52') . PHP_EOL
+            'AqTide ' . $app->config()->get('app.version', '0.1.54') . PHP_EOL
         );
 
         return 0;
@@ -57,7 +57,7 @@ final class Console
         $app->boot();
         fwrite(STDOUT, "AqTide 状态：正常\n");
         fwrite(STDOUT, 'PHP：' . PHP_VERSION . PHP_EOL);
-        fwrite(STDOUT, '版本：' . $app->config()->get('app.version', '0.1.52') . PHP_EOL);
+        fwrite(STDOUT, '版本：' . $app->config()->get('app.version', '0.1.54') . PHP_EOL);
         fwrite(STDOUT, '数据库：' . $app->database()->driver() . PHP_EOL);
 
         return 0;

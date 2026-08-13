@@ -14,8 +14,8 @@ $boot = (string) file_get_contents($root . '/install/static/install-boot.js');
 $css = (string) file_get_contents($root . '/install/static/install.css');
 $index = (string) file_get_contents($root . '/install/index.php');
 $database = (string) file_get_contents($root . '/install/include/database.php');
-$rules = (string) file_get_contents($root . '/docs/DEVELOPMENT-RULES.md');
-$review = (string) file_get_contents($root . '/docs/CODE-REVIEW.md');
+$rules = (string) file_get_contents($root . '/docs/rules/development.md');
+$review = (string) file_get_contents($root . '/docs/rules/review.md');
 $zhDatabaseLanguage = (string) file_get_contents($root . '/source/i18n/zh-CN/install/lang_database.php');
 $errors = [];
 

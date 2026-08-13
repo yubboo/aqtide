@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.52 后台 Settings Platform 回归测试。
+ * AqTide 0.1.53 后台 Settings Platform 回归测试。
  *
  * 使用内存 PDO 替身验证设置字段白名单、跨数据库通用的读写路径与输入校验，
  * 不依赖真实数据库服务。

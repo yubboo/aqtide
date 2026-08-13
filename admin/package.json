@@ -1,7 +1,7 @@
 {
   "name": "aqtide-admin",
   "private": true,
-  "version": "0.1.52",
+  "version": "0.1.54",
   "description": "AqTide 独立 Vue 管理后台开发工程",
   "scripts": {
     "dev": "vite --host 0.0.0.0",

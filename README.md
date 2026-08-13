@@ -1,9 +1,24 @@
-# AqTide 0.1.52
+# AqTide 0.1.54
+
+## 0.1.54 项目开发守则与知识库
+
+- 新增根目录 `AGENTS.md` 与完整 AqTide 项目 Skill，把四大编程原则、成对注释、目录/文件粒度、版本双包、日志和 Bug 知识库固定为项目规则。
+- `docs/` 改为 rules / arch / guide / installer / history 分类结构，不再把开发文档全部平铺在根目录。
+- 新增 `updata-log-dev.md` 与 `bug.md`，并把这些开发文件纳入自动审核和正式包隔离。
+- 正式包命名统一为 `AqTide-{version}-release.zip`，开发包统一为 `AqTide-{version}-dev.zip`。
+
 
 AqTide 是面向 CMS、强论坛 BBS 与 AI 场景设计的模块化 PHP 平台。0.1.x 当前重点是把启动、配置、安装、路由、模块、国际化、AqTpl、主题与安全边界逐步做成可真实部署和持续演进的基础平台。
 
 
 
+
+
+## 0.1.53 Installer 全屏欢迎页
+
+- Installer 第一步欢迎页改为全屏产品 Landing：左上品牌、右上语言、中央主安装动作、底部能力介绍，不再使用窄长双栏卡片。
+- 欢迎页采用白色低对比渐变与原生 `backdrop-filter` 毛玻璃；桌面端充分利用视口宽度，移动端自动折叠为单列并保留安全区。
+- 只调整 Step 1 视觉层，许可、环境检测、数据库配置、站点配置、正式安装与清理流程均保持原有逻辑。
 
 ## 0.1.52 Vue Admin 骨架与 Settings Platform
 
@@ -142,7 +157,7 @@ location / {
 - 后台认证统一经过 User Module，不在 Admin 内重复查询 `users` 表；管理员角色与账号状态会在受保护请求中重新确认。
 - 登录接入统一 Session、CSRF、Session ID 轮换、空闲/绝对超时，以及基于共享 Cache 的跨 PHP-FPM Worker 限流。
 - Dashboard 只展示真实可检测状态：用户数量、数据库、缓存、PHP、OPcache、Redis、Swoole、Imagick、Storage、磁盘空间与 Installer 安全状态。
-- 后台继续复用 AqTpl 与唯一官方静态资源目录：`public/static/css/admin.css`、`public/static/js/admin.js`，没有建立第二套后台资源体系。
+- 后台采用独立 Vue Admin；源码位于 `admin/`，生产构建产物固定进入 `public/static/admin/`，PHP 只负责 Admin API、权限、会话与 SPA 壳。
 - Core Cache 增加原子 `increment()`；FileCache 使用文件锁，RedisCache 使用原子操作，为登录限流和后续计数能力提供统一基础。
 - 修复 Module `src/` 自动加载边界与 AqTpl 条件表达式变量识别问题，并加入后台认证回归测试。
 

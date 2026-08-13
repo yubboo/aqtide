@@ -198,7 +198,7 @@ final class Admin
         // View 仅接收已收敛的标量数据和 Core Asset 服务，不传入主题上下文或敏感会话数据。
         $locale = (string) $app->config()->get('app.locale', 'zh-CN');
         $siteName = (string) $app->config()->get('app.name', 'AqTide');
-        $siteVersion = (string) $app->config()->get('app.version', '0.1.52');
+        $siteVersion = (string) $app->config()->get('app.version', '0.1.54');
         $title = $app->i18n()->text('admin.admin.title');
         $apiBase = $entryPath . '/api';
         $asset = $app->asset();

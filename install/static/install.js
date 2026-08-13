@@ -1,5 +1,5 @@
 /**
- * AqTide Installer 0.1.52 独立脚本。
+ * AqTide Installer 0.1.54 独立脚本。
  *
  * 安装器采用 Progressive Enhancement：服务器端仍然可以完整提交与跳转，
  * 浏览器支持 Fetch / History API 时则在同一页面外壳内更新安装阶段，尽量做到无感刷新。
@@ -40,7 +40,135 @@
     document.documentElement.classList.toggle('is-touch-device', touchDevice);
     // ==================== 结束：触控设备渲染稳定标记 ====================
 
+    // ==================== 开始：欢迎标题无光标循环打字 ====================
+    function initWelcomeTitleTypewriter() {
+        if (document.body.dataset.step !== '1'
+            || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            return;
+        }
+
+        const title = document.querySelector('#welcome-title');
+        if (!(title instanceof HTMLElement) || title.dataset.typewriterReady === '1') {
+            return;
+        }
+
+        const text = title.textContent?.trim() || '';
+        const characters = Array.from(text);
+        if (characters.length < 2) {
+            return;
+        }
+
+        title.dataset.typewriterReady = '1';
+        title.setAttribute('aria-label', text);
+        title.classList.add('is-typewriting');
+
+        const measure = document.createElement('span');
+        measure.className = 'welcome-title__measure';
+        measure.setAttribute('aria-hidden', 'true');
+        measure.textContent = text;
+        const typed = document.createElement('span');
+        typed.className = 'welcome-title__typed';
+        typed.setAttribute('aria-hidden', 'true');
+        title.replaceChildren(measure, typed);
+        typed.textContent = text;
+
+        let index = characters.length;
+        let direction = -1;
+        const tick = () => {
+            if (document.hidden) {
+                window.setTimeout(tick, 800);
+                return;
+            }
+
+            typed.textContent = characters.slice(0, index).join('');
+
+            if (index === characters.length && direction === 1) {
+                direction = -1;
+                window.setTimeout(tick, 1450);
+                return;
+            }
+
+            if (index === 1 && direction === -1) {
+                direction = 1;
+                window.setTimeout(tick, 620);
+                return;
+            }
+
+            index += direction;
+            window.setTimeout(tick, direction === 1 ? 68 : 42);
+        };
+
+        window.setTimeout(tick, 900);
+    }
+    // ==================== 结束：欢迎标题无光标循环打字 ====================
+
     // ==================== 开始：无感步骤导航 ====================
+    function initWelcomeClock() {
+        if (document.body.dataset.step !== '1') return;
+        const clock = document.querySelector('[data-welcome-clock]');
+        const time = clock?.querySelector('[data-clock-time]');
+        const weekday = clock?.querySelector('[data-clock-weekday]');
+        const weekdayIndex = clock?.querySelector('[data-clock-weekday-index]');
+        const weekdayEnglish = clock?.querySelector('[data-clock-weekday-en]');
+        const date = clock?.querySelector('[data-clock-date]');
+        if (!(clock instanceof HTMLElement) || !(time instanceof HTMLTimeElement)
+            || !(weekday instanceof HTMLElement) || !(weekdayIndex instanceof HTMLElement)
+            || !(weekdayEnglish instanceof HTMLElement) || !(date instanceof HTMLTimeElement)
+            || clock.dataset.clockReady === '1') return;
+
+        clock.dataset.clockReady = '1';
+        const locale = document.documentElement.lang || 'zh-CN';
+        const weekdayNames = ['日', '一', '二', '三', '四', '五', '六'];
+        const localWeekday = new Intl.DateTimeFormat(locale, { weekday: 'long' });
+        const englishWeekday = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
+        const pad = (value) => String(value).padStart(2, '0');
+        const update = () => {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = pad(now.getMonth() + 1);
+            const day = pad(now.getDate());
+            const hours = pad(now.getHours());
+            const minutes = pad(now.getMinutes());
+            const seconds = pad(now.getSeconds());
+            time.textContent = `${hours}:${minutes}:${seconds}`;
+            time.dateTime = `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+            weekday.textContent = localWeekday.format(now);
+            weekdayIndex.textContent = `(${weekdayNames[now.getDay()]})`;
+            weekdayEnglish.textContent = englishWeekday.format(now);
+            date.textContent = `${year}-${month}-${day}`;
+            date.dateTime = `${year}-${month}-${day}`;
+        };
+        const tick = () => {
+            update();
+            window.setTimeout(tick, document.hidden ? 800 : 1020 - (Date.now() % 1000));
+        };
+        tick();
+    }
+
+    function initWelcomeFontGate() {
+        if (document.body.dataset.step !== '1') return;
+        const root = document.querySelector('[data-installer-root].welcome-fonts-pending');
+        if (!(root instanceof HTMLElement)) return;
+
+        const reveal = () => {
+            window.requestAnimationFrame(() => {
+                root.classList.remove('welcome-fonts-pending');
+                root.classList.add('welcome-fonts-ready');
+            });
+        };
+        const fontsReady = document.fonts?.load
+            ? Promise.all([
+                document.fonts.load('400 16px "AqTide Alibaba Iconfont"'),
+                document.fonts.load('400 40px "AqTide Pixel LCD7"'),
+            ]).catch(() => undefined)
+            : Promise.resolve();
+
+        Promise.race([
+            fontsReady,
+            new Promise((resolve) => window.setTimeout(resolve, 1400)),
+        ]).then(reveal);
+    }
+
     document.addEventListener('click', (event) => {
         const link = event.target instanceof Element
             ? event.target.closest('a[href]')
@@ -2539,6 +2667,9 @@
         window.history.replaceState({ step: runtime.step || 1 }, '', window.location.href);
     }
     initPage();
+    initWelcomeTitleTypewriter();
+    initWelcomeClock();
+    initWelcomeFontGate();
     if (document.body.dataset.step === '3') {
         clearEnvironmentRefreshQuery();
     }

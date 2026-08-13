@@ -1,0 +1,76 @@
+/**
+ * AqTide 阿里 Iconfont 图标映射。
+ *
+ * 主要职责：
+ * - 声明本地阿里图标字体并维护 Unicode 到图标类的映射。
+ *
+ * 关联文件：
+ * - /public/static/fonts/alibaba/
+ * - /public/static/css/fonts/fonts.css
+ */
+@font-face {
+  font-family: "AqTide Iconfont 4762270"; /* Project id 4762270 */
+  /* Color fonts */
+  src:
+       url('iconfont.woff2?t=1786640335943') format('woff2'),
+       url('iconfont.woff?t=1786640335943') format('woff'),
+       url('iconfont.ttf?t=1786640335943') format('truetype');
+}
+
+.iconfont {
+  font-family: "AqTide Iconfont 4762270" !important;
+  font-size: 16px;
+  font-style: normal;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.icon-a-001-mail:before { content: "\e71d"; }
+.icon-a-017-marriage:before { content: "\e71e"; }
+.icon-a-015-confetti:before { content: "\e71f"; }
+.icon-a-020-chat:before { content: "\e720"; }
+.icon-a-040-love:before { content: "\e721"; }
+.icon-a-043-hotairballoon:before { content: "\e722"; }
+.icon-a-046-diary:before { content: "\e723"; }
+.icon-wodeshijie:before { content: "\e65e"; }
+.icon-Grass_Block:before { content: "\e603"; }
+.icon-ziyuan:before { content: "\e626"; }
+.icon-message:before { content: "\e602"; }
+.icon-liangbudengru:before { content: "\e746"; }
+.icon-sanhuamao:before { content: "\e60e"; }
+.icon-lihuamao:before { content: "\e60f"; }
+.icon-icon-test:before { content: "\e6e1"; }
+.icon-yewan-xian:before { content: "\e6ce"; }
+.icon-a-17-01:before { content: "\e7b9"; }
+.icon-a-Firstquartermoonsymbol:before { content: "\e659"; }
+.icon-a-yangguangtaiyangtianqi:before { content: "\e7a4"; }
+.icon-caidan:before { content: "\e60a"; }
+.icon-caidan1:before { content: "\e60b"; }
+.icon-shouye:before { content: "\e629"; }
+.icon-aixin:before { content: "\e613"; }
+.icon-fuwu:before { content: "\e617"; }
+.icon-fuzi:before { content: "\e68b"; }
+.icon-paibantixing:before { content: "\e623"; }
+.icon-xiangsu_aixin:before { content: "\ed19"; }
+.icon-xiangsu_tuzi:before { content: "\ed20"; }
+.icon-xiangsu_wuqi:before { content: "\ed22"; }
+.icon-xiangsu_mao:before { content: "\ed2a"; }
+.icon-xiangsu_pijiu:before { content: "\ed2c"; }
+.icon-xiangsu_mao1:before { content: "\e600"; }
+.icon-xiangsu-shuidi-01:before { content: "\e601"; }
+.icon-xiangsu-yuanxiaotangyuan-01:before { content: "\e605"; }
+.icon-xiangsu-mifeng-01:before { content: "\e606"; }
+.icon-xingxing_xiangsu:before { content: "\e608"; }
+.icon-huopixel:before { content: "\e609"; }
+.icon-sousuo:before { content: "\e60d"; }
+.icon-xiangsu_fangzi:before { content: "\ed26"; }
+.icon-xiangsu_shu:before { content: "\ed29"; }
+.icon-pig:before { content: "\e604"; }
+.icon-tag:before { content: "\e607"; }
+.icon-dianzan:before { content: "\e62b"; }
+.icon-chaping:before { content: "\e62d"; }
+.icon-xunzhang:before { content: "\e630"; }
+.icon-pingfen:before { content: "\e631"; }
+.icon-xiangsufeng_huapen:before { content: "\e7d2"; }
+.icon-xiangsufeng_liwu:before { content: "\e7d6"; }
+.icon-xiangsufeng_laba:before { content: "\e7d8"; }

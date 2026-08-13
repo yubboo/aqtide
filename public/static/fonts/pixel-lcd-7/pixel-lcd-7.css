@@ -1,0 +1,17 @@
+/**
+ * AqTide Pixel LCD7 数码字体。
+ *
+ * 主要职责：
+ * - 为仪表、倒计时等数字展示提供本地数码字体，不用于中文正文。
+ *
+ * 关联文件：
+ * - /public/static/css/fonts/fonts.css
+ */
+@font-face {
+    font-family: "AqTide Pixel LCD7";
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url("Pixel-LCD-7.woff") format("woff"),
+        url("Pixel-LCD-7.ttf") format("truetype");
+}

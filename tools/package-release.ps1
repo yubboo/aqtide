@@ -17,9 +17,9 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $buildRoot = Join-Path $projectRoot 'build'
 $releaseRoot = Join-Path $buildRoot 'release'
-$packageName = "AqTide-$Version"
+$packageName = "AqTide-$Version-release"
 $stage = Join-Path $releaseRoot $packageName
-$archive = Join-Path $buildRoot "$packageName-deploy.zip"
+$archive = Join-Path $buildRoot "$packageName.zip"
 $checksum = "$archive.sha256"
 
 function Assert-BuildPath([string]$Path) {
@@ -63,12 +63,12 @@ Remove-ReleaseItem $archive
 Remove-ReleaseItem $checksum
 New-Item -ItemType Directory -Path $stage | Out-Null
 
-$runtimeDirectories = @('config', 'extensions', 'install', 'modules', 'public', 'source', 'docs')
+$runtimeDirectories = @('config', 'extensions', 'install', 'modules', 'public', 'source')
 foreach ($relative in $runtimeDirectories) {
     Copy-Item -LiteralPath (Join-Path $projectRoot $relative) -Destination (Join-Path $stage $relative) -Recurse -Force
 }
 
-$runtimeFiles = @('LICENSE', 'README.md', 'app.php', 'aq-config-sample.php', 'autoload.php', 'composer.json', 'updata-log.md')
+$runtimeFiles = @('LICENSE', 'README.md', 'app.php', 'aq-config-sample.php', 'autoload.php', 'updata-log.md')
 foreach ($relative in $runtimeFiles) {
     $source = Join-Path $projectRoot $relative
     if (Test-Path -LiteralPath $source) {
@@ -91,6 +91,12 @@ if (Test-Path -LiteralPath (Join-Path $stage 'admin')) {
 }
 if (Test-Path -LiteralPath (Join-Path $stage 'node_modules')) {
     throw 'Release package unexpectedly contains Node dependencies.'
+}
+if (Test-Path -LiteralPath (Join-Path $stage 'AGENTS.md')) {
+    throw 'Release package unexpectedly contains AGENTS.md.'
+}
+if (Test-Path -LiteralPath (Join-Path $stage '.agent-skills')) {
+    throw 'Release package unexpectedly contains .agent-skills.'
 }
 
 $manifest = [ordered]@{
