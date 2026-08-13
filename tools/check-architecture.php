@@ -7,6 +7,7 @@ declare(strict_types=1);
  * 主要职责：
  * - 检查顶级目录与文件白名单。
  * - 检查官方静态资源是否归口到既定目录。
+ * - 检查官方模板是否违规使用内联 CSS / JavaScript。
  * - 检查正式开发区域的中文职责与关联文件注释。
  * - 对可疑的小文件爆炸给出审核提醒。
  *
@@ -110,6 +111,60 @@ if (!is_dir($publicStatic)) {
     }
 }
 // ==================== 结束：静态资源归口 ====================
+
+// ==================== 开始：官方模板外链资源边界 ====================
+$officialTemplateRoots = [
+    $root . '/install/template',
+    $root . '/source/app',
+    $root . '/extensions/themes/default',
+];
+
+foreach ($officialTemplateRoots as $templateRoot) {
+    if (!is_dir($templateRoot)) {
+        continue;
+    }
+
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($templateRoot, FilesystemIterator::SKIP_DOTS)
+    );
+
+    foreach ($iterator as $file) {
+        if (!$file->isFile() || !in_array(strtolower($file->getExtension()), ['php', 'html', 'htm'], true)) {
+            continue;
+        }
+
+        $text = (string) file_get_contents($file->getPathname());
+        $relative = '/' . str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
+
+        if (preg_match('/<style\b/i', $text) === 1) {
+            $errors[] = '官方模板禁止内联 <style>，请迁移到外部 CSS：' . $relative;
+        }
+        if (preg_match('/\sstyle\s*=\s*["\']/i', $text) === 1) {
+            $errors[] = '官方模板禁止 style 属性，服务端状态请使用 class/data-* + 外部 CSS：' . $relative;
+        }
+        if (preg_match('/<script\b(?![^>]*\bsrc\s*=)[^>]*>/i', $text) === 1) {
+            $errors[] = '官方模板禁止内联业务 <script>，请迁移到外部 JS：' . $relative;
+        }
+        if (preg_match('/\son[a-z]+\s*=\s*["\']/i', $text) === 1) {
+            $errors[] = '官方模板禁止 onclick/onchange 等内联事件属性，请使用外部 JS 事件绑定：' . $relative;
+        }
+    }
+}
+// ==================== 结束：官方模板外链资源边界 ====================
+
+// ==================== 开始：Installer i18n 唯一目录 ====================
+foreach (['languages', 'lang', 'i18n'] as $forbiddenInstallerLanguageDirectory) {
+    if (is_dir($root . '/install/' . $forbiddenInstallerLanguageDirectory)) {
+        $errors[] = 'Installer 禁止建立第二套语言目录：/install/' . $forbiddenInstallerLanguageDirectory . '/；请使用 /source/i18n/{locale}/install/。';
+    }
+}
+
+foreach (['zh-CN', 'zh-TW', 'en-US'] as $installerLocale) {
+    if (!is_file($root . '/source/i18n/' . $installerLocale . '/install/lang_install.php')) {
+        $errors[] = '缺少 Installer 主语言文件：/source/i18n/' . $installerLocale . '/install/lang_install.php';
+    }
+}
+// ==================== 结束：Installer i18n 唯一目录 ====================
 
 // ==================== 开始：正式开发区域文件头 ====================
 $strictFiles = [];

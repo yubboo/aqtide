@@ -60,6 +60,20 @@ AqTpl 源 View 使用 `.php` 后缀但不执行原生 PHP。`{view}` 独立编�
 
 主题使用 `manifest.json + views + fragments + units + presets`。当前主题缺少 View 时依次回退 Parent Theme 与 `default`。
 
+
+## i18n 归属
+
+`source/i18n/` 是 AqTide 核心随包发布的官方语言域；Installer 作为核心安装器使用 `source/i18n/{locale}/install/`。
+
+第三方扩展语言数据跟随扩展自身：
+
+```text
+extensions/plugins/{plugin-id}/i18n/{locale}/...
+extensions/themes/{theme-id}/i18n/{locale}/...
+```
+
+Core I18n 负责统一加载、缓存、fallback 与 `plugin:{id}` / `theme:{id}` 来源隔离。插件/主题不得把语言文件写入 `source/i18n/`，卸载扩展后语言资源必须随扩展目录一并消失。
+
 ## 持久数据
 
 必须备份：数据库、`aq-config.php`、`storage/uploads/`、`storage/private/`、第三方 `extensions/`。`storage/cache/` 等运行缓存可以重建。

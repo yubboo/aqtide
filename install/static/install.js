@@ -1,5 +1,5 @@
 /**
- * AqTide Installer 0.1.39 独立脚本。
+ * AqTide Installer 0.1.45 独立脚本。
  *
  * 安装器采用 Progressive Enhancement：服务器端仍然可以完整提交与跳转，
  * 浏览器支持 Fetch / History API 时则在同一页面外壳内更新安装阶段，尽量做到无感刷新。
@@ -30,6 +30,8 @@
     };
 
     let runtime = readRuntime();
+    const databaseDraftStorageKey = 'aqtide.database-draft.v1';
+    let databaseDraftSyncTimer = null;
 
     // ==================== 开始：触控设备渲染稳定标记 ====================
     const touchDevice = navigator.maxTouchPoints > 0
@@ -53,12 +55,72 @@
             return;
         }
 
+        const shouldClearDatabaseDraft = document.body.dataset.step === '4' && url.searchParams.get('step') === '3';
+        if (shouldClearDatabaseDraft) {
+            clearDatabaseDraft();
+        }
+
+        const isEnvironmentRefresh = link.matches('[data-check-refresh]');
+        if (isEnvironmentRefresh) {
+            setEnvironmentRefreshState(link, 'checking');
+            document.querySelector('[data-installer-root]')?.classList.add('is-check-refresh');
+        }
+
         event.preventDefault();
-        void navigateInstaller(url, {
+        const navigate = () => navigateInstaller(url, {
             method: 'GET',
             historyMode: 'push',
+        }).then((navigated) => {
+            if (navigated && isEnvironmentRefresh) {
+                clearEnvironmentRefreshQuery();
+            }
+            if (!navigated && isEnvironmentRefresh && document.contains(link)) {
+                setEnvironmentRefreshState(link, 'error');
+            }
         });
+
+        if (shouldClearDatabaseDraft) {
+            void clearDatabaseDraftOnServer().finally(navigate);
+        } else {
+            void navigate();
+        }
     });
+
+    document.addEventListener('toggle', (event) => {
+        const card = event.target instanceof HTMLDetailsElement && event.target.matches('.check-card')
+            ? event.target
+            : null;
+        if (!(card instanceof HTMLDetailsElement) || !card.open) {
+            return;
+        }
+
+        window.requestAnimationFrame(() => {
+            const content = document.querySelector('#install-content');
+            const summary = card.querySelector(':scope > summary');
+            if (!(content instanceof HTMLElement) || !(summary instanceof HTMLElement)) {
+                return;
+            }
+
+            const contentRect = content.getBoundingClientRect();
+            const summaryRect = summary.getBoundingClientRect();
+            const topInset = 16;
+            const bottomInset = 16;
+            let offset = 0;
+
+            if (summaryRect.top < contentRect.top + topInset) {
+                offset = summaryRect.top - contentRect.top - topInset;
+            } else if (summaryRect.bottom > contentRect.bottom - bottomInset) {
+                offset = summaryRect.bottom - contentRect.bottom + bottomInset;
+            }
+
+            if (Math.abs(offset) < 1) {
+                return;
+            }
+
+            const scrollTarget = content.scrollHeight > content.clientHeight ? content : window;
+            scrollTarget.scrollBy({ top: offset, behavior: 'auto' });
+        });
+    }, true);
 
     document.addEventListener('submit', (event) => {
         const form = event.target;
@@ -68,6 +130,27 @@
 
         if (!shouldHandleForm(form)) {
             return;
+        }
+
+        // 数据库页的第一次“下一步”只负责进入连接信息填写，不提前提交空字段。
+        // 第二次点击时已经处于配置态，再沿用原有的校验与服务器提交流程。
+        if (form.id === 'database-form') {
+            const configurator = form.querySelector('[data-database-configurator]');
+            if (configurator instanceof HTMLElement && !configurator.classList.contains('is-configuring')) {
+                const selected = form.querySelector('input[name="db_driver"]:checked');
+                if (!(selected instanceof HTMLInputElement)) {
+                    event.preventDefault();
+                    return;
+                }
+
+                event.preventDefault();
+                configurator.classList.add('is-configuring');
+                persistDatabaseDraft();
+                void syncDatabaseDraftToServer(form);
+                syncDatabaseConfigurator(true);
+                refreshInstallProgress(true);
+                return;
+            }
         }
 
         if (!form.checkValidity()) {
@@ -119,6 +202,38 @@
     /**
      * 在不刷新浏览器文档的前提下加载下一安装阶段。
      */
+    function setEnvironmentRefreshState(link, state) {
+        if (!(link instanceof HTMLAnchorElement)) {
+            return;
+        }
+
+        const label = link.querySelector('[data-check-refresh-label]');
+        if (state === 'checking') {
+            link.classList.add('is-loading');
+            link.setAttribute('aria-disabled', 'true');
+            if (label) {
+                label.textContent = link.dataset.checkingLabel || 'Checking…';
+            }
+            return;
+        }
+
+        link.classList.remove('is-loading');
+        link.removeAttribute('aria-disabled');
+        if (label) {
+            label.textContent = link.dataset.errorLabel || 'Check failed, try again';
+        }
+    }
+
+    function clearEnvironmentRefreshQuery() {
+        const currentUrl = new URL(window.location.href);
+        if (currentUrl.searchParams.get('check_refresh') !== '1') {
+            return;
+        }
+
+        currentUrl.searchParams.delete('check_refresh');
+        window.history.replaceState({ step: runtime.step }, '', currentUrl);
+    }
+
     async function navigateInstaller(url, options = {}) {
         const method = String(options.method || 'GET').toUpperCase();
         const historyMode = options.historyMode || 'push';
@@ -254,6 +369,7 @@
             || event.altKey
             || link.target === '_blank'
             || link.hasAttribute('download')
+            || link.getAttribute('aria-disabled') === 'true'
         ) {
             return false;
         }
@@ -317,9 +433,13 @@
         runtime = readRuntime();
         initDatabaseConfigurator();
         initInstallProgress(fromProgress, animateProgress);
+        // 草稿标记只负责撑过 CSS 首帧；数据库表单和进度已经同步后再移除，
+        // 避免刷新时在同一帧内先后计算“选择态/填写态”的两套布局。
+        document.documentElement.classList.remove('has-database-draft');
         initLicenseGate();
         initPasswordStrength();
         initReviewModal();
+        initDeleteModal();
         initFinalInstall();
     }
 
@@ -354,12 +474,31 @@
         }
 
         const state = computeInstallProgress(progress);
-        const start = animateProgress && Number.isFinite(Number(fromProgress))
+
+        // 硬刷新 / 直接访问：服务端首屏已经输出准确 --aq-install-progress。
+        // 这里绝不再次 setProperty 改写几何位置，只同步非几何元数据，避免刷新后出现 0% → 当前值的二次绘制。
+        if (!animateProgress) {
+            const value = Math.min(100, Math.max(0, Number(state.target) || 0));
+            navigation.currentProgress = value;
+            progress.style.setProperty('--aq-install-progress', `${value}%`);
+            progress.dataset.progress = String(value);
+            const bar = progress.querySelector('[role="progressbar"]');
+            bar?.setAttribute('aria-valuenow', String(Math.round(value)));
+            bar?.setAttribute('aria-valuetext', state.status);
+            const statusNode = progress.querySelector('[data-progress-status]');
+            if (statusNode instanceof HTMLElement) {
+                statusNode.textContent = state.status;
+            }
+            progress.classList.toggle('is-complete', value >= 99.5);
+            return;
+        }
+
+        const start = Number.isFinite(Number(fromProgress))
             ? Math.min(100, Math.max(0, Number(fromProgress)))
             : state.target;
-        const shouldAdvance = animateProgress && state.target > start + 0.1;
+        const shouldAdvance = state.target > start + 0.1;
 
-        // 浏览器刷新、回退步骤或真实完成度回落时一律静态落位，绝不播放反向补间。
+        // 用户触发的无感步骤切换只允许向前补间；回退步骤仍静态落位。
         if (!shouldAdvance) {
             applyInstallProgress(progress, state.target, state.status, false);
             return;
@@ -383,7 +522,7 @@
         const current = readStoredProgress(progress);
         const shouldAdvance = Boolean(animate) && state.target > current + 0.1;
 
-        // 完成度下降（例如删除输入内容、切回上一步）只静态回落，避免出现从右向左“倒放”的进度动画。
+        // 完成度下降（例如删除输入内容、切回上一步）只静态回落，绝不播放反向补间，避免出现从右向左“倒放”的进度动画。
         applyInstallProgress(progress, state.target, state.status, shouldAdvance);
     }
 
@@ -428,8 +567,8 @@
             return {
                 target: 14,
                 status: ready
-                    ? (runtime.progressLicenseConfirm || '等待确认')
-                    : (runtime.progressLicenseReading || '阅读许可'),
+                    ? String(runtime.progressLicenseConfirm || '')
+                    : String(runtime.progressLicenseReading || ''),
             };
         }
 
@@ -507,10 +646,8 @@
 
         const licenseDocument = document.querySelector('#license-document');
         const licenseButton = document.querySelector('#license-accept-button');
-        const licenseStatus = document.querySelector('#license-status');
-        const licenseStatusTitle = document.querySelector('#license-status-title');
-        const licenseStatusHint = document.querySelector('#license-status-hint');
         const licenseCountdown = document.querySelector('#license-countdown');
+        const licenseCountdownText = document.querySelector('#license-countdown-text');
         const licenseFooterDot = document.querySelector('#license-footer-dot');
         const licenseFooterHint = document.querySelector('#license-footer-hint');
         const licenseConfirmation = document.querySelector('#license-confirmation');
@@ -534,8 +671,8 @@
 
             if (licenseFooterHint && licenseReady) {
                 licenseFooterHint.textContent = confirmed
-                    ? (runtime.licenseFooterConfirmed || '协议确认完成，可以继续。')
-                    : (runtime.licenseFooterReady || '许可阅读完成，请勾选协议确认。');
+                    ? String(runtime.licenseFooterConfirmed || '')
+                    : String(runtime.licenseFooterReady || '');
             }
 
         };
@@ -550,23 +687,18 @@
             runtime.licenseRemaining = 0;
             licenseCheckbox.disabled = false;
             licenseConfirmation?.classList.remove('is-disabled');
-            licenseStatus?.classList.add('is-ready');
+            licenseCountdown?.classList.add('is-ready');
 
-            if (licenseStatusTitle) {
-                licenseStatusTitle.textContent = runtime.licenseReadyText || '许可说明已阅读';
+            if (licenseCountdownText) {
+                licenseCountdownText.textContent = '';
             }
-            if (licenseStatusHint) {
-                licenseStatusHint.textContent = runtime.licenseReadyHint || '阅读完成，请勾选协议确认后继续。';
-            }
-            if (licenseCountdown) {
-                licenseCountdown.textContent = runtime.licenseReadComplete || '已阅读';
-            }
+            licenseCountdown?.setAttribute('aria-label', String(runtime.licenseReadComplete || ''));
             if (licenseFooterDot) {
                 licenseFooterDot.classList.remove('status-dot--neutral');
                 licenseFooterDot.classList.add('status-dot--good');
             }
             if (licenseFooterHint) {
-                licenseFooterHint.textContent = runtime.licenseFooterReady || '许可阅读完成，请勾选协议确认。';
+                licenseFooterHint.textContent = String(runtime.licenseFooterReady || '');
             }
 
             // syncLicenseConfirmation() 已负责同步一次轨道，避免同一状态重复触发两套动画。
@@ -639,12 +771,16 @@
         navigation.licenseTimer = window.setInterval(() => {
             licenseRemaining = Math.max(0, licenseRemaining - 1);
             runtime.licenseRemaining = licenseRemaining;
-            // 倒计时只更新文字，绝不驱动顶部轨道或粒子填充。
-            if (licenseCountdown) {
-                licenseCountdown.textContent = licenseRemaining > 0
-                    ? `${licenseRemaining}s`
-                    : (runtime.licenseReadComplete || '已阅读');
+            // 倒计时只更新右上角状态文字，绝不驱动顶部轨道、Stage 位移或粒子填充。
+            if (licenseCountdownText) {
+                licenseCountdownText.textContent = licenseRemaining > 0 ? String(licenseRemaining) : '';
             }
+            licenseCountdown?.setAttribute(
+                'aria-label',
+                licenseRemaining > 0
+                    ? String(runtime.licenseCountdown || '').replace('{seconds}', String(licenseRemaining))
+                    : String(runtime.licenseReadComplete || '')
+            );
 
             if (licenseRemaining === 0) {
                 unlockLicense();
@@ -761,6 +897,8 @@
 
         const slot = meter.closest('.password-strength-slot');
         const label = meter.querySelector('[data-password-strength-label]');
+        const icon = meter.querySelector('[data-password-strength-icon]');
+        const track = meter.querySelector('.password-strength__track');
         const hint = meter.querySelector('[data-password-strength-hint]');
         const value = input.value || '';
         const length = Array.from(value).length;
@@ -773,6 +911,9 @@
 
         if (!visible) {
             meter.dataset.level = 'empty';
+            meter.dataset.score = '0';
+            if (icon) icon.setAttribute('data-state', 'empty');
+            if (track) track.setAttribute('aria-valuenow', '0');
             if (label) label.textContent = meter.dataset.labelEmpty || '未输入';
             if (hint) hint.textContent = meter.dataset.hintMix || '至少 8 个字符，建议混合大小写字母、数字和特殊字符。';
             return;
@@ -815,6 +956,9 @@
         }
 
         meter.dataset.level = level;
+        meter.dataset.score = String(level === 'very-strong' ? 4 : level === 'strong' ? 3 : level === 'fair' ? 2 : 1);
+        if (icon) icon.setAttribute('data-state', level);
+        if (track) track.setAttribute('aria-valuenow', meter.dataset.score);
         if (label) label.textContent = text;
         if (hint) hint.textContent = message;
     }
@@ -859,6 +1003,7 @@
         if (input.name === 'db_driver' || input.name === 'redis_enabled') {
             markDatabaseTestStale();
             syncDatabaseConfigurator(false);
+            persistDatabaseDraft();
             refreshInstallProgress(true);
         }
     });
@@ -869,23 +1014,11 @@
             return;
         }
 
-        const continueButton = target.closest('#database-choice-continue');
-        if (continueButton instanceof HTMLButtonElement) {
-            const selected = document.querySelector('input[name="db_driver"]:checked');
-            if (!(selected instanceof HTMLInputElement)) {
-                return;
-            }
-            const configurator = document.querySelector('[data-database-configurator]');
-            configurator?.classList.add('is-configuring');
-            syncDatabaseConfigurator(true);
-            refreshInstallProgress(true);
-            document.querySelector('[data-database-details]')?.scrollIntoView({ block: 'start', behavior: touchDevice ? 'auto' : 'smooth' });
-            return;
-        }
-
         const changeButton = target.closest('#database-change');
         if (changeButton instanceof HTMLButtonElement) {
             const configurator = document.querySelector('[data-database-configurator]');
+            clearDatabaseDraft();
+            void clearDatabaseDraftOnServer();
             configurator?.classList.remove('is-configuring');
             markDatabaseTestStale();
             syncDatabaseConfigurator(false);
@@ -901,6 +1034,11 @@
         }
 
         const initialDriver = String(configurator.dataset.initialDriver || '');
+        const restored = initialDriver === '' && restoreDatabaseDraft();
+        if (restored) {
+            configurator.classList.add('is-configuring');
+        }
+
         if (initialDriver !== '' && document.querySelector(`input[name="db_driver"][value="${initialDriver}"]:checked`)) {
             configurator.classList.add('is-configuring');
         }
@@ -916,10 +1054,10 @@
 
         const selected = document.querySelector('input[name="db_driver"]:checked');
         const redis = document.querySelector('input[name="redis_enabled"]');
-        const continueButton = document.querySelector('#database-choice-continue');
         const installButton = document.querySelector('#database-next');
         const changeButton = document.querySelector('#database-change');
         const testButton = document.querySelector('#database-test');
+        const databaseError = document.querySelector('[data-database-action-alert]');
         const selectedLabel = document.querySelector('[data-database-selected]');
         const redisConfig = document.querySelector('[data-redis-config]');
 
@@ -928,25 +1066,24 @@
             card.classList.toggle('is-selected', input instanceof HTMLInputElement && input.checked);
         });
 
-        if (continueButton instanceof HTMLButtonElement) {
-            continueButton.disabled = !(selected instanceof HTMLInputElement);
-        }
-
         const hasDriver = selected instanceof HTMLInputElement;
         if (showDetails && hasDriver) {
             configurator.classList.add('is-configuring');
         }
 
-        const footerActionsVisible = configurator.classList.contains('is-configuring') && hasDriver;
         if (installButton instanceof HTMLButtonElement) {
-            installButton.hidden = !footerActionsVisible;
-            installButton.disabled = !footerActionsVisible || configurator.dataset.databaseConflict === '1';
+            installButton.hidden = false;
+            installButton.disabled = !hasDriver
+                || (configurator.classList.contains('is-configuring') && configurator.dataset.databaseConflict === '1');
         }
         if (changeButton instanceof HTMLButtonElement) {
-            changeButton.hidden = !footerActionsVisible;
+            changeButton.hidden = !configurator.classList.contains('is-configuring');
         }
         if (testButton instanceof HTMLButtonElement) {
-            testButton.hidden = !footerActionsVisible;
+            testButton.hidden = !configurator.classList.contains('is-configuring');
+        }
+        if (databaseError instanceof HTMLElement) {
+            databaseError.hidden = !configurator.classList.contains('is-configuring');
         }
 
         if (selectedLabel instanceof HTMLElement && hasDriver) {
@@ -986,8 +1123,215 @@
         if (field.name.startsWith('db_') || field.name.startsWith('redis_')) {
             clearConnectionFieldError(field);
             markDatabaseTestStale();
+            persistDatabaseDraft();
         }
     });
+
+    function getDatabaseDraftStorage() {
+        try {
+            return window.sessionStorage;
+        } catch (_error) {
+            return null;
+        }
+    }
+
+    function clearDatabaseDraft() {
+        document.documentElement.classList.remove('has-database-draft');
+        if (databaseDraftSyncTimer !== null) {
+            window.clearTimeout(databaseDraftSyncTimer);
+            databaseDraftSyncTimer = null;
+        }
+        const storage = getDatabaseDraftStorage();
+        if (!storage) {
+            return;
+        }
+
+        try {
+            storage.removeItem(databaseDraftStorageKey);
+        } catch (_error) {
+            // 隐私模式或浏览器策略禁用 sessionStorage 时，保持页面功能可用。
+        }
+    }
+
+    function databaseDraftPayload(form, action = 'save_database_draft') {
+        if (!(form instanceof HTMLFormElement)) {
+            return null;
+        }
+
+        const payload = new FormData();
+        payload.set('action', action);
+        const token = form.querySelector('input[name="_token"]');
+        const locale = form.querySelector('input[name="locale"]');
+        if (token instanceof HTMLInputElement) payload.set('_token', token.value);
+        if (locale instanceof HTMLInputElement) payload.set('locale', locale.value);
+        if (action === 'clear_database_draft') {
+            return payload;
+        }
+
+        const allowed = new Set([
+            'db_driver', 'db_host', 'db_port', 'db_name', 'db_user', 'db_prefix',
+            'redis_enabled', 'redis_host', 'redis_port', 'redis_database', 'redis_prefix',
+        ]);
+        form.querySelectorAll('input[name]').forEach((field) => {
+            if (!(field instanceof HTMLInputElement)
+                || field.type === 'password'
+                || !allowed.has(field.name)
+                || field.disabled
+                || (field.type === 'radio' && !field.checked)
+                || (field.type === 'checkbox' && !field.checked)) {
+                return;
+            }
+            payload.append(field.name, field.type === 'checkbox' ? '1' : field.value);
+        });
+
+        return payload;
+    }
+
+    function scheduleDatabaseDraftSync(form) {
+        if (databaseDraftSyncTimer !== null) {
+            window.clearTimeout(databaseDraftSyncTimer);
+        }
+        databaseDraftSyncTimer = window.setTimeout(() => {
+            databaseDraftSyncTimer = null;
+            void syncDatabaseDraftToServer(form);
+        }, 240);
+    }
+
+    async function syncDatabaseDraftToServer(form) {
+        const payload = databaseDraftPayload(form);
+        if (!payload) {
+            return false;
+        }
+
+        try {
+            const response = await fetch(new URL(form.getAttribute('action') || window.location.href, window.location.href), {
+                method: 'POST',
+                body: payload,
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'AqTideInstaller',
+                    'Accept': 'application/json',
+                },
+            });
+            return response.ok;
+        } catch (_error) {
+            return false;
+        }
+    }
+
+    async function clearDatabaseDraftOnServer() {
+        const form = document.querySelector('#database-form');
+        const payload = databaseDraftPayload(form, 'clear_database_draft');
+        if (!payload) {
+            return false;
+        }
+
+        try {
+            const response = await fetch(new URL(form.getAttribute('action') || window.location.href, window.location.href), {
+                method: 'POST',
+                body: payload,
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'AqTideInstaller',
+                    'Accept': 'application/json',
+                },
+            });
+            return response.ok;
+        } catch (_error) {
+            return false;
+        }
+    }
+
+    function persistDatabaseDraft() {
+        const form = document.querySelector('#database-form');
+        const configurator = document.querySelector('[data-database-configurator]');
+        const selected = document.querySelector('input[name="db_driver"]:checked');
+        const storage = getDatabaseDraftStorage();
+        if (!(form instanceof HTMLFormElement)
+            || !(configurator instanceof HTMLElement)
+            || !(selected instanceof HTMLInputElement)) {
+            return;
+        }
+
+        const fields = {};
+        form.querySelectorAll('input[name]').forEach((field) => {
+            if (!(field instanceof HTMLInputElement)
+                || field.name === '_token'
+                || field.name === 'action'
+                || field.name === 'locale'
+                || field.name === 'install_mode'
+                || field.name === 'reinstall_confirm'
+                || field.name === 'db_driver'
+                || field.type === 'password') {
+                return;
+            }
+            if (field.type === 'checkbox') {
+                fields[field.name] = field.checked;
+                return;
+            }
+            fields[field.name] = field.value;
+        });
+
+        const configuring = configurator.classList.contains('is-configuring');
+        document.documentElement.classList.toggle('has-database-draft', configuring);
+
+        try {
+            storage.setItem(databaseDraftStorageKey, JSON.stringify({
+                configuring,
+                driver: selected.value,
+                fields,
+            }));
+        } catch (_error) {
+            // 草稿保存失败不应阻断数据库配置流程。
+        }
+        if (configuring) {
+            scheduleDatabaseDraftSync(form);
+        }
+    }
+
+    function restoreDatabaseDraft() {
+        const form = document.querySelector('#database-form');
+        const storage = getDatabaseDraftStorage();
+        if (!(form instanceof HTMLFormElement) || !storage) {
+            return false;
+        }
+
+        let draft = null;
+        try {
+            draft = JSON.parse(storage.getItem(databaseDraftStorageKey) || 'null');
+        } catch (_error) {
+            clearDatabaseDraft();
+            return false;
+        }
+
+        if (!draft || draft.configuring !== true || typeof draft.driver !== 'string') {
+            return false;
+        }
+
+        const driver = Array.from(form.querySelectorAll('input[name="db_driver"]'))
+            .find((field) => field instanceof HTMLInputElement && field.value === draft.driver);
+        if (!(driver instanceof HTMLInputElement) || driver.disabled) {
+            clearDatabaseDraft();
+            return false;
+        }
+        driver.checked = true;
+
+        const fields = draft.fields && typeof draft.fields === 'object' ? draft.fields : {};
+        form.querySelectorAll('input[name]').forEach((field) => {
+            if (!(field instanceof HTMLInputElement) || field.type === 'password' || field.name === 'db_driver') {
+                return;
+            }
+            if (field.type === 'checkbox' && field.name === 'redis_enabled') {
+                field.checked = fields.redis_enabled === true;
+                return;
+            }
+            if (typeof fields[field.name] === 'string') {
+                field.value = fields[field.name];
+            }
+        });
+
+        return true;
+    }
 
     function markDatabaseTestStale() {
         const form = document.querySelector('#database-form');
@@ -1119,6 +1463,9 @@
         };
 
         if (value('db_host') === '') add('db_host', databaseValidationText('db_host_required', '请填写数据库地址。'));
+        if (value('db_host') !== '' && !isValidDatabaseHost(value('db_host'))) {
+            add('db_host', databaseValidationText('db_host_invalid', '数据库地址格式不正确，请填写合法的主机名或 IP 地址。'));
+        }
         const dbPort = Number(value('db_port'));
         if (value('db_port') === '' || !Number.isInteger(dbPort) || dbPort < 1 || dbPort > 65535) {
             add('db_port', databaseValidationText('db_port_invalid', '数据库端口应为 1–65535。'));
@@ -1147,6 +1494,43 @@
             return false;
         }
         return true;
+    }
+
+    function isValidDatabaseHost(host) {
+        if (host === '' || host.length > 255) {
+            return false;
+        }
+
+        const hostname = host.endsWith('.') ? host.slice(0, -1) : host;
+        if (/^\d+(?:\.\d+)+$/.test(hostname)) {
+            if (host !== hostname) {
+                return false;
+            }
+            const octets = hostname.split('.');
+            return octets.length === 4 && octets.every((octet) => {
+                const value = Number(octet);
+                return octet !== '' && Number.isInteger(value) && value >= 0 && value <= 255;
+            });
+        }
+
+        const ipv6 = host.startsWith('[') && host.endsWith(']')
+            ? host.slice(1, -1)
+            : host;
+        if (ipv6.includes(':')) {
+            try {
+                new URL(`http://[${ipv6}]/`);
+                return true;
+            } catch {
+                return false;
+            }
+        }
+
+        if (hostname === '') {
+            return false;
+        }
+
+        return hostname.split('.').every((label) => label.length <= 63
+            && /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(label));
     }
 
     function applyServerConnectionFieldErrors(form, fieldErrors) {
@@ -1338,6 +1722,98 @@
     // ==================== 结束：安装二次确认弹窗 ====================
 
     // ==================== 开始：正式安装事务与完成页 ====================
+    function initDeleteModal() {
+        const modal = document.querySelector('#delete-install-modal');
+        const open = document.querySelector('#delete-installer');
+        const confirm = document.querySelector('#confirm-delete-installer');
+        if (!(modal instanceof HTMLElement)
+            || !(open instanceof HTMLButtonElement)
+            || !(confirm instanceof HTMLButtonElement)) {
+            return;
+        }
+
+        const closeModal = (restoreFocus = true) => {
+            modal.classList.remove('is-visible');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('has-install-modal');
+            window.setTimeout(() => {
+                if (!modal.classList.contains('is-visible')) modal.hidden = true;
+            }, 180);
+            if (restoreFocus) open.focus();
+        };
+
+        const openModal = () => {
+            if (open.disabled) return;
+            modal.hidden = false;
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('has-install-modal');
+            window.requestAnimationFrame(() => modal.classList.add('is-visible'));
+            window.setTimeout(() => modal.querySelector('button[data-delete-modal-close]')?.focus(), 40);
+        };
+
+        const cleanupInstaller = () => {
+            open.disabled = true;
+            confirm.disabled = true;
+            closeModal(false);
+
+            const status = document.querySelector('#installer-cleanup-status');
+            const payload = new FormData();
+            payload.set('_token', String(runtime.csrfToken || ''));
+            const cleanupBridgeUrl = runtime.installCleanupBridgeUrl || '/index.php?__aq_install=cleanup';
+
+            void fetchInstallerAction('cleanup', '/install/cleanup', cleanupBridgeUrl, {
+                method: 'POST',
+                body: payload,
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'AqTideInstaller', 'Accept': 'application/json' },
+            }).then(async (response) => {
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.ok) {
+                    throw new Error(data.message || runtime.cleanupFailed || '删除失败，请在服务器手动删除 install/。');
+                }
+                if (status instanceof HTMLElement) {
+                    status.hidden = false;
+                    status.textContent = data.message || runtime.cleanupSuccess || 'install/ 已安全删除。';
+                }
+                open.textContent = 'install/ 已删除';
+                window.setTimeout(() => window.location.assign('/'), 450);
+            }).catch((error) => {
+                open.disabled = false;
+                confirm.disabled = false;
+                if (status instanceof HTMLElement) {
+                    status.hidden = false;
+                    status.textContent = error instanceof Error
+                        ? error.message
+                        : (runtime.cleanupFailed || '删除失败，请在服务器手动删除 install/。');
+                }
+            });
+        };
+
+        open.addEventListener('click', openModal);
+        confirm.addEventListener('click', cleanupInstaller);
+        modal.querySelectorAll('[data-delete-modal-close]').forEach((node) => node.addEventListener('click', () => closeModal()));
+        modal.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && modal.classList.contains('is-visible')) {
+                closeModal();
+                return;
+            }
+            if (event.key !== 'Tab' || !modal.classList.contains('is-visible')) return;
+
+            const focusable = Array.from(modal.querySelectorAll('button:not([disabled])'))
+                .filter((node) => node instanceof HTMLButtonElement && !node.hidden);
+            if (focusable.length === 0) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        });
+    }
+
     function resetTransactionProgressAnimation(value = 1) {
         if (navigation.transactionFrame !== null) {
             window.cancelAnimationFrame(navigation.transactionFrame);
@@ -1463,17 +1939,8 @@
             percentNode.textContent = `${percentInteger}%`;
         }
 
-        // 顶部阶段轨道与正式安装视觉值同步，但仍只在服务端已确认的范围内移动。
-        const top = document.querySelector('[data-install-progress]');
-        if (top instanceof HTMLElement) {
-            const topValue = 94 + (bounded / 100) * 6;
-            top.style.setProperty('--aq-install-progress', `${topValue}%`);
-            top.dataset.progress = String(topValue);
-            const bar = top.querySelector('[role="progressbar"]');
-            if (bar instanceof HTMLElement) {
-                bar.setAttribute('aria-valuenow', String(Math.round(topValue)));
-            }
-        }
+        // 顶部轨道只表达“已进入正式安装阶段”，不再跟随事务百分比移动。
+        // 真实 1%-100% 动态进度只由 transaction-progress 展示，避免顶部轨道在刷新或轮询时闪动。
     }
 
     function settleTransactionProgress(progress) {
@@ -1679,8 +2146,13 @@
         transaction.dataset.finished = '1';
         if (Array.isArray(data.tasks)) renderTransactionTasks(data.tasks);
         runtime.csrfToken = data.csrf || runtime.csrfToken;
+        const completionMessage = data.message || runtime.installComplete || 'AqTide 安装完成。';
+        const topProgress = document.querySelector('[data-install-progress]');
+        if (topProgress instanceof HTMLElement) {
+            applyInstallProgress(topProgress, 100, completionMessage, true);
+        }
         navigation.transactionCompletion = { transaction, finish };
-        setTransactionProgress(100, data.message || runtime.installComplete || 'AqTide 安装完成。', 'complete');
+        setTransactionProgress(100, completionMessage, 'complete');
     }
 
     function applyPolledInstallState(data, transaction, finish) {
@@ -1901,37 +2373,6 @@
         });
     }
 
-    document.addEventListener('click', (event) => {
-        const button = event.target instanceof Element ? event.target.closest('#delete-installer') : null;
-        if (!(button instanceof HTMLButtonElement)) return;
-
-        const status = document.querySelector('#installer-cleanup-status');
-        button.disabled = true;
-        const payload = new FormData();
-        payload.set('_token', String(runtime.csrfToken || ''));
-
-        const cleanupBridgeUrl = runtime.installCleanupBridgeUrl || '/index.php?__aq_install=cleanup';
-        void fetchInstallerAction('cleanup', '/install/cleanup', cleanupBridgeUrl, {
-            method: 'POST',
-            body: payload,
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'AqTideInstaller', 'Accept': 'application/json' },
-        }).then(async (response) => {
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok || !data.ok) throw new Error(data.message || runtime.cleanupFailed || '删除失败，请在服务器手动删除 install/。');
-            if (status instanceof HTMLElement) {
-                status.hidden = false;
-                status.textContent = data.message || runtime.cleanupSuccess || 'install/ 已安全删除。';
-            }
-            button.textContent = 'install/ 已删除';
-        }).catch((error) => {
-            button.disabled = false;
-            if (status instanceof HTMLElement) {
-                status.hidden = false;
-                status.textContent = error instanceof Error ? error.message : (runtime.cleanupFailed || '删除失败，请在服务器手动删除 install/。');
-            }
-        });
-    });
     // ==================== 结束：正式安装事务与完成页 ====================
 
     // ==================== 开始：无感导航状态提示 ====================
@@ -2036,10 +2477,14 @@
             if (!data.safe) {
                 const hint = document.createElement('p');
                 hint.className = 'connection-result__hint';
-                hint.textContent = runtime.dbUnknownHint || '未识别为 AqTide 的同前缀数据不会提供清空操作。';
+                hint.textContent = installation?.partialCanReset
+                    ? (runtime.dbPartialHint || '检测到未完成的 AqTide 安装，可以确认清理后重新安装。')
+                    : (runtime.dbUnknownHint || '未识别为 AqTide 的同前缀数据不会提供清空操作。');
                 container.appendChild(hint);
             }
-            return;
+            if (!installation?.partialCanReset) {
+                return;
+            }
         }
 
         const actions = document.createElement('div');
@@ -2057,7 +2502,7 @@
             actions.append(recover, recoverHint);
         }
 
-        if (installation.canReinstall) {
+        if (installation.canReinstall || installation.partialCanReset) {
             const destructive = document.createElement('div');
             destructive.className = 'database-reinstall-confirm';
             const label = document.createElement('label');
@@ -2094,5 +2539,8 @@
         window.history.replaceState({ step: runtime.step || 1 }, '', window.location.href);
     }
     initPage();
+    if (document.body.dataset.step === '3') {
+        clearEnvironmentRefreshQuery();
+    }
     // ==================== 结束：首次页面启动 ====================
 })();

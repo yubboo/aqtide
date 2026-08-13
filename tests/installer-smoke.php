@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.39 Installer 非数据库 Smoke Test。
+ * AqTide 0.1.45 Installer 非数据库 Smoke Test。
  *
  * 本测试不依赖可用 MySQL 服务，只验证 Installer 的基础流程、
  * i18n、环境检测结构、数据库参数校验和配置原子写入边界。
@@ -20,16 +20,17 @@ require $root . '/install/include/config.php';
 $errors = [];
 
 // ==================== 开始：Installer 基础能力验证 ====================
-if (aq_install_version($root) !== '0.1.39') {
+if (aq_install_version($root) !== '0.1.45') {
     $errors[] = 'Installer 版本读取失败。';
 }
 
-if (aq_install_text($root, 'zh-CN', 'install', 'steps.welcome.title') !== '欢迎') {
-    $errors[] = 'Installer 嵌套 i18n Key 读取失败。';
+require $root . '/source/i18n/zh-CN/install/lang_install.php';
+if (!isset($clang) || !is_array($clang) || ($clang['steps_welcome_title'] ?? '') !== '欢迎') {
+    $errors[] = 'Installer i18n 变量直载失败。';
 }
 
 $checks = aq_install_checks($root);
-foreach (['runtime', 'required_extensions', 'optional_extensions', 'system_files', 'core_files', 'module_files', 'permissions', 'security'] as $group) {
+foreach (['runtime', 'required_extensions', 'optional_extensions', 'system_files', 'core_files', 'module_files', 'permissions', 'frontend_files', 'security'] as $group) {
     if (!isset($checks[$group]['rows']) || !is_array($checks[$group]['rows'])) {
         $errors[] = 'Installer 环境检测缺少分组：' . $group;
     }
@@ -84,7 +85,7 @@ if (!aq_install_license_ready()) {
     $errors[] = '许可正文阅读完成后未开放确认。';
 }
 try {
-    aq_install_accept_license(null);
+    aq_install_accept_license(null, '阅读门槛未完成', '协议确认未完成');
     $errors[] = '许可阅读完成后未勾选显式协议确认仍被接受。';
 } catch (RuntimeException) {
     // 预期行为：阅读完成不等于许可接受。
@@ -92,15 +93,16 @@ try {
 if (aq_install_license_accepted()) {
     $errors[] = '未提交显式协议确认时许可状态不应被写入。';
 }
-aq_install_accept_license('1');
+aq_install_accept_license('1', '阅读门槛未完成', '协议确认未完成');
 if (!aq_install_license_accepted()) {
     $errors[] = '显式勾选协议确认后许可接受状态写入失败。';
 }
 aq_install_reject_license();
 
-$licenseText = trim((string) file_get_contents($root . '/LICENSE'));
+$licenseLanguage = require $root . '/source/i18n/zh-CN/install/lang_install.php';
+$licenseText = is_array($licenseLanguage) ? trim((string) ($licenseLanguage['license_document'] ?? '')) : '';
 if (strlen($licenseText) < 5000) {
-    $errors[] = 'Installer 许可正文过短，缺少完整安装与使用边界。';
+    $errors[] = 'Installer zh-CN 语言包许可正文过短，缺少完整安装与使用边界。';
 }
 foreach ([
     '用户须知',
@@ -146,7 +148,7 @@ if (!mkdir($tempRoot, 0775, true) && !is_dir($tempRoot)) {
             'zh-CN',
             $installationId
         );
-        $tempLock = aq_install_prepare_lock($tempRoot, '0.1.39', $installationId);
+        $tempLock = aq_install_prepare_lock($tempRoot, '0.1.44', $installationId);
 
         if (!is_file($tempConfig) || is_file($tempRoot . '/aq-config.php')) {
             $errors[] = 'Installer 临时配置预写边界异常。';

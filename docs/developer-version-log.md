@@ -1,4 +1,22 @@
+## 0.1.45 — Installer 语言变量显式化
+
+- 对照 Discuz `source/i18n/*/install/lang_install.php` 与 `install/index.php`：语言文件本身显式定义语言数组变量，入口直接 require。
+- `source/i18n/{zh-CN,zh-TW,en-US}/install/lang_install.php` 定义 `$clang`；`lang_check.php` 定义 `$checklang`；`lang_database.php` 定义 `$dblang`。三个文件同时 `return` 同一数组，仅用于兼容 AqTide Core i18n 与现有一致性审核。
+- `install/index.php`：Locale 白名单校验后一次加载三类语言变量；数据库测试、许可校验、正式安装事件文案直接读取相应数组。
+- `install/template/page.php`：删除模板内部语言加载调用，只读取入口已经提供的变量。
+- `install/include/install.php`：删除 `aq_install_language()` / `aq_install_text()`；安装步骤函数直接接收 `$clang`。
+- 回归边界：不修改 0.1.44 已验收的顶部动态进度、F5 刷新稳定实现、协议倒计时绝对定位、数据库 / Redis 反馈与最终逐表安装事务。
+
 # AqTide 开发者版本记录
+
+## 开发规则基线更新 — 2026-08-12（0.1.44 产品版本不变）
+
+- 将 0.1.44 已验收 Installer 顶部阶段进度正式写入冻结基线：普通步骤仅顶部一条阶段进度，正式安装事务页才保留独立真实事务进度；顶部首屏采用 `data-progress + install.css`，粒子流/扫光/Thumb 呼吸保留，硬刷新禁止 JS 二次改写真实位置。
+- 新增“修 Bug 不能删功能”和“允许改动项 / 冻结项”硬规则：小需求先锁修改范围，遇到回归先定位根因，禁止用关闭动画、删除交互、换一套实现或补丁叠补丁代替修复。
+- 新增官方界面“CSS / JS 必须外链”硬规则：模板禁止 `<style>`、`style=`、无 `src` 的业务 `<script>` 和 HTML 事件属性；服务端已知首屏状态使用 class / `data-*` 交给外部 CSS/JS。
+- 新增第三方 i18n 生命周期规则：核心语言留在 `source/i18n/`；插件/主题语言包放各自 `extensions/.../i18n/{locale}/`，未来由 Core I18n 统一加载、命名空间隔离与 fallback，扩展不得污染核心语言目录。
+- `tools/check-architecture.php` 增加官方模板内联资源静态检查，防止后续再次把 CSS/JS 写回模板。
+- 本次只更新开发规范与开发审核工具，不修改任何运行时代码、Installer UI、CSS/JS、数据库或正式包内容，因此产品版本继续保持 `0.1.44`。
 
 ## 开发规则基线更新（不改变产品版本）
 
@@ -9,6 +27,53 @@
 - 先把即将进入正式开发的 `source/app/admin/`、`public/static/css/admin*.css`、`public/static/js/admin*.js` 纳入严格文件头审核；后续各 Module 进入正式开发时按同一规则逐步纳入。
 - 本次仅更新开发规范与审核门槛，不改变 AqTide 产品版本；下一项真实后台功能仍从 `0.1.30` 开始。
 
+
+
+## 0.1.44 — 顶部进度严格 CSP 首屏稳定修复
+
+- 根因确认：`install/include/install.php` 的 Installer CSP 为 `style-src 'self'`，0.1.43 却在 `install/template/page.php` 用内联 `style="--aq-install-progress: ..."` 提供首屏进度；真实浏览器按 CSP 忽略该属性，CSS fallback 回到 0%，因此 F5 后进度填充消失、Thumb 落到最左侧。
+- `install/template/page.php`：删除顶部进度内联 `style`，只保留服务端真实 `data-progress`。
+- `install/static/install.css`：新增 CSP 安全的 `data-progress` → `--aq-install-progress` 外部样式映射，覆盖许可、环境检测、数据库、站点、复核和正式安装顶部阶段所用的全部整数值；第一帧无需 JS 即落在目标位置。
+- `install/static/install-boot.js` / `install.css`：撤销 0.1.43 新增的墙上时钟相位变量和负 `animation-delay`；顶部粒子、扫光、手柄呼吸保持 0.1.34 原有实现。
+- `install/static/install.js`：继续保留硬刷新不写几何变量、Fetch 向前切换才补间的单一职责。
+- `tests/installer-connection-feedback.php`、`tests/installer-security-performance.php`、`tools/check-ui.php`：回归门槛改为“禁止内联首屏进度 + 必须有外部 CSS 映射 + 顶部已验收动态必须存在”。
+
+## 0.1.43 — 顶部动态效果恢复与硬刷新位置稳定
+
+- 回归基线确认：顶部统一阶段轨道的粒子流、扫光、手柄呼吸属于已验收视觉功能；刷新稳定只能修“真实进度位置重播”，不得删除装饰动态。
+- `install/static/install.css`：恢复 `aq-particle-stream-near / mid`、`aq-progress-shine`、`aq-progress-breathe`；增加四个动画相位变量，保持刷新前后装饰运动相位连续。
+- `install/template/page.php`：继续首屏直接输出 `--aq-install-progress`；`install-boot.js` 在 CSS 前根据 `Date.now()` 生成四组负 animation-delay，避免 F5 后每次从 0% keyframe 重启。
+- `install/static/install.js`：硬刷新初始化分支只同步 ARIA / data / 状态文字，不再调用 `style.setProperty('--aq-install-progress', ...)`；只有 Fetch 无感步骤向前切换才允许进度位置补间。
+- `tests/installer-connection-feedback.php`、`installer-security-performance.php`、`tools/check-ui.php`：审核规则从“禁止顶部动画”修正为“保留顶部动画 + 相位稳定 + 首屏位置禁止 JS 二次写入”。
+
+## 0.1.42 — Discuz 风格 Installer i18n 与顶部刷新静态化
+
+- `Discuz_X5.0_20260710/upload/install/index.php` 与 `install/include/install_function.php` 对照确认：Discuz 安装器一次载入 `lang_install.php` 的扁平 `$lang` 数组，模板/流程直接 `$lang['key']`，仅动态场景使用很薄的 `lang()` 查询函数。
+- `source/i18n/{zh-CN,zh-TW,en-US}/install/lang_*.php`：Installer 三套语言文件改为单层扁平 Key，但继续遵守 AqTide 全局 i18n “语言文件 return 纯数组”规范，不复制 Discuz 的全局变量副作用。
+- `install/template/page.php`：一次加载 `$clang / $checklang / $dblang` 后直接索引；JavaScript Runtime 继续通过 JSON 上下文编码，动态用户/数据库值继续显式转义。
+- `install/include/install.php`：删除 `aq_install_language_view()`；`aq_install_language()` 负责单请求缓存，`aq_install_text()` 收敛为后端/动态 Key 的薄查询器。
+- `install/static/install.css`：`.license-toolbar` 改为绝对定位到正文右侧，协议正文不再被 40px 圆圈占用一列；顶部阶段进度取消持续粒子、扫光、呼吸动画。
+- `install/static/install.js`：最终安装事务只驱动 `.transaction-progress`，不再把 1%-100% 事务百分比映射回顶部阶段轨道。
+- `tests/installer-license.php`、`tests/installer-security-performance.php`、`tools/check-ui.php`：新增扁平 Installer i18n、倒计时绝对定位与硬刷新静态轨道回归门槛。
+
+## 0.1.41 — Installer 圆形阅读状态与 PHP 模板语言变量简化
+
+- `install/template/page.php`：许可正文与右侧倒计时改为同一 Grid 行；倒计时正文只显示数字，完成后仅显示勾选；普通 HTML 语言输出统一改为 `$clang / $checklang / $dblang` 点分 Key。
+- `install/include/install.php`：新增 `aq_install_language()` 单请求语言包缓存与 `aq_install_language_view()` HTML 安全扁平语言变量；保留 `aq_install_text()` 供后端逻辑、JSON 与占位符等原始上下文使用。
+- `install/static/install.css`：倒计时由长胶囊改为固定圆形，正文与状态同行；移动端缩为 36px，不增加独立工具栏高度。
+- `install/static/install.js`：倒计时每秒只更新圆内数字与 aria-label；完成后清空数字、切换 `is-ready` 勾选状态，不触发顶部进度或布局位移。
+- `docs/DEVELOPMENT-RULES.md`、`CODE-STANDARD.md`、`CODE-REVIEW.md`：固定 Installer PHP 模板语言变量与输出上下文规则；明确 `<?= ... ?>` 是允许的标准 echo 简写，不等同于 `short_open_tag`。
+- `tests/installer-license.php`：增加圆形倒计时、正文同行、视图语言变量以及禁止恢复复杂语言输出链的回归检查。
+
+## 0.1.40 — Installer 协议页结构与 i18n 收口
+
+- `install/template/page.php`：协议正文改从 `source/i18n/{locale}/install/lang_install.php -> license.document` 读取并替换 `{version}`；删除旧 `.license-status` 整行盒，新增右上角 `.license-toolbar + .license-countdown`；顶部品牌增加 `header.wizard_badge`。
+- `install/static/install.css`：删除 `.license-status*` 全套样式，新增固定宽度倒计时/已阅读胶囊与 `brand__wizard`；状态切换仅改变颜色和图标，不使用 translate/scale，不引入刷新位移。
+- `install/static/install.js`：许可倒计时只更新 `#license-countdown-text`，使用语言包 `license.countdown` 的 `{seconds}` 占位；删除旧 status title/hint DOM 写入和相关中文 fallback。
+- `source/i18n/{zh-CN,zh-TW,en-US}/install/lang_install.php`：新增 `header.*`、`license.countdown`、`license.error_*`、`license.document`；三语言文件结构保持一致。
+- `install/include/install.php` / `install/index.php`：许可显式确认的两类服务器错误改为由调用方传入当前 locale 的语言文本，安全校验逻辑本身不变。
+- `docs/AI-FOUR-RULES.md`、`docs/DEVELOPMENT-RULES.md`、`docs/CODE-REVIEW.md`、`tools/check-architecture.php`：锁定 Installer i18n 只能使用 `source/i18n/{locale}/install/`，禁止新建 `install/languages/` 等第二套目录。
+- `tests/installer-license.php`、`installer-progress.php`、`installer-smoke.php`、`installer-security-performance.php` 与 `tools/check-ui.php`：同步回归门槛，确保许可正文不再由根 LICENSE 直接驱动页面、旧状态盒不会回归、倒计时仍与顶部阶段轨道解耦。
 
 
 ## 0.1.39 — Installer 最外层视口留白收口

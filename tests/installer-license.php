@@ -52,6 +52,76 @@ if (!is_resource($process)) {
 }
 
 $errors = [];
+$template = (string) file_get_contents($root . '/install/template/page.php');
+$css = (string) file_get_contents($root . '/install/static/install.css');
+$javascript = (string) file_get_contents($root . '/install/static/install.js');
+$installHelper = (string) file_get_contents($root . '/install/include/install.php');
+$language = require $root . '/source/i18n/zh-CN/install/lang_install.php';
+$licenseLanguage = is_array($language) ? $language : [];
+$expectedConfirmationError = (string) ($licenseLanguage['license_error_confirm'] ?? '');
+
+// ==================== 开始：许可页展示与 i18n 架构回归 ====================
+foreach ([
+    'license-toolbar',
+    'license-countdown',
+    'license-countdown-text',
+    'header_wizard_badge',
+    'license_document',
+] as $required) {
+    if (!str_contains($template, $required)) {
+        $errors[] = '许可页缺少既定结构或 i18n Key：' . $required;
+    }
+}
+if (str_contains($template, 'class="license-status')
+    || str_contains($css, '.license-status')
+    || str_contains($javascript, '#license-status')) {
+    $errors[] = '许可页旧版整行阅读状态盒必须彻底删除，禁止隐藏后保留第二套实现。';
+}
+if (str_contains($template, "file_get_contents($root . '/LICENSE')")
+    || !is_array($licenseLanguage)
+    || !isset($licenseLanguage['license_document'], $licenseLanguage['license_countdown'], $licenseLanguage['license_read_complete'])) {
+    $errors[] = '许可正文、倒计时与完成状态必须统一来自 source/i18n/{locale}/install/lang_install.php。';
+}
+if (!str_contains($css, '.brand__wizard')
+    || !str_contains($css, '.license-countdown.is-ready')
+    || !str_contains($javascript, "runtime.licenseCountdown")
+    || !str_contains($javascript, "replace('{seconds}'")) {
+    $errors[] = '安装向导标识或右上角本地化倒计时缺少对应 CSS/JS 单一实现。';
+}
+if (!preg_match('/\.stage--license\s*\{[\s\S]{0,220}?position:\s*relative;/i', $css)
+    || !preg_match('/\.license-toolbar\s*\{[\s\S]{0,320}?position:\s*absolute;[\s\S]{0,260}?right:\s*-56px;/i', $css)
+    || !preg_match('/\.license-countdown\s*\{[\s\S]{0,420}?width:\s*40px;[\s\S]{0,140}?height:\s*40px;[\s\S]{0,420}?border-radius:\s*50%;/i', $css)
+    || !str_contains($css, '.license-countdown__number')
+    || !str_contains($css, '.license-countdown.is-ready .license-countdown__icon--ready')) {
+    $errors[] = '许可倒计时必须绝对定位在正文右侧，不得占用正文列宽；倒计时结束后只显示勾选状态。';
+}
+$indexSource = file_get_contents($root . '/install/index.php') ?: '';
+$langInstallSource = file_get_contents($root . '/source/i18n/zh-CN/install/lang_install.php') ?: '';
+$langCheckSource = file_get_contents($root . '/source/i18n/zh-CN/install/lang_check.php') ?: '';
+$langDatabaseSource = file_get_contents($root . '/source/i18n/zh-CN/install/lang_database.php') ?: '';
+if (!str_contains($indexSource, "require \$installLanguageDirectory . '/lang_install.php';")
+    || !str_contains($indexSource, "require \$installLanguageDirectory . '/lang_check.php';")
+    || !str_contains($indexSource, "require \$installLanguageDirectory . '/lang_database.php';")
+    || !str_contains($langInstallSource, '$clang = [')
+    || !str_contains($langCheckSource, '$checklang = [')
+    || !str_contains($langDatabaseSource, '$dblang = [')
+    || str_contains($template, 'aq_install_language(')
+    || str_contains($template, 'aq_install_escape(aq_install_text(')
+    || str_contains($installHelper, 'function aq_install_language(')
+    || str_contains($installHelper, 'function aq_install_text(')) {
+    $errors[] = 'Installer 语言包必须参考 Discuz：语言文件显式定义 $clang/$checklang/$dblang，入口一次 require，模板与后端直接索引。';
+}
+
+foreach (['zh-CN', 'zh-TW', 'en-US'] as $languageLocale) {
+    foreach (['install', 'check', 'database'] as $languageFile) {
+        $languagePath = $root . '/source/i18n/' . $languageLocale . '/install/lang_' . $languageFile . '.php';
+        $languageRows = require $languagePath;
+        if (!is_array($languageRows) || array_filter($languageRows, 'is_array') !== []) {
+            $errors[] = 'Installer 语言包必须保持 Discuz 风格的单层扁平 Key：' . $languagePath;
+        }
+    }
+}
+// ==================== 结束：许可页展示与 i18n 架构回归 ====================
 
 try {
     $ready = false;
@@ -118,8 +188,8 @@ try {
     if ($withoutConfirmation['status'] !== 200) {
         $errors[] = '缺少 agreement_confirm 时应留在许可页，不应跳转。';
     }
-    if (!str_contains($withoutConfirmation['body'], '请勾选“我已同意并遵守协议”后再继续。')) {
-        $errors[] = '服务器没有明确拒绝缺少显式协议确认的许可提交。';
+    if ($expectedConfirmationError === '' || !str_contains($withoutConfirmation['body'], $expectedConfirmationError)) {
+        $errors[] = '服务器没有使用当前 zh-CN Installer 语言包明确拒绝缺少显式协议确认的许可提交。';
     }
     // ==================== 结束：缺少显式确认必须拒绝 ====================
 

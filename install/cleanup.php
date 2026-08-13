@@ -61,15 +61,35 @@ try {
         $paths[] = $item->getPathname();
     }
 
+    $removePath = static function (string $path): bool {
+        for ($attempt = 0; $attempt < 6; $attempt++) {
+            clearstatcache(true, $path);
+            if (!file_exists($path) && !is_link($path)) {
+                return true;
+            }
+            if (is_link($path) || is_file($path)) {
+                if (@unlink($path)) {
+                    return true;
+                }
+            } elseif (is_dir($path) && @rmdir($path)) {
+                return true;
+            }
+            usleep(100000);
+        }
+
+        clearstatcache(true, $path);
+        return !file_exists($path) && !is_link($path);
+    };
+
     foreach ($paths as $path) {
         if (!str_starts_with($path, $installRoot . DIRECTORY_SEPARATOR)) {
             throw new RuntimeException('检测到越界路径，已停止删除。');
         }
         if (is_link($path) || is_file($path)) {
-            if (!@unlink($path)) {
+            if (!$removePath($path)) {
                 throw new RuntimeException('删除 Installer 文件失败：' . basename($path));
             }
-        } elseif (is_dir($path) && !@rmdir($path)) {
+        } elseif (is_dir($path) && !$removePath($path)) {
             throw new RuntimeException('删除 Installer 子目录失败：' . basename($path));
         }
     }

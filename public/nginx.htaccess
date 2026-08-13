@@ -1,0 +1,8 @@
+ # AqTide Nginx / OpenResty / 1Panel 伪静态规则
+#
+# 1Panel：网站 -> 网站目录 -> 运行目录：/public
+# 1Panel：网站 -> 伪静态：粘贴本文件中的 try_files 规则并保存。
+
+# ==================== 开始：AqTide 统一入口 ====================
+try_files $uri $uri/ /index.php?$query_string;
+# ==================== 结束：AqTide 统一入口 ====================

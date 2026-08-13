@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.39 管理后台认证与 Dashboard 回归测试。
+ * AqTide 0.1.45 管理后台认证与 Dashboard 回归测试。
  *
  * 使用 SQLite 内存连接替代真实生产数据库，只验证应用层认证、Session、CSRF、
  * 限流、User Module 边界与后台模板；MySQL/PostgreSQL 真实 E2E 仍以实际部署测试为准。
@@ -228,7 +228,7 @@ if ($response->status() !== 303) {
 }
 
 $response = $app->router()->dispatch(new Request('GET', '/admin'));
-if ($response->status() !== 200 || !str_contains($response->content(), 'admin@example.com') || !str_contains($response->content(), 'AqTide 0.1.39')) {
+if ($response->status() !== 200 || !str_contains($response->content(), 'admin@example.com') || !str_contains($response->content(), 'AqTide 0.1.45')) {
     $errors[] = '管理员登录后 Dashboard 没有正确渲染。';
 }
 

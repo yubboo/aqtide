@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.39 Installer 分步配置、复核与最终安装工作流检查。
+ * AqTide 0.1.45 Installer 分步配置、复核与最终安装工作流检查。
  */
 
 $root = dirname(__DIR__);
@@ -15,10 +15,10 @@ $js = (string) file_get_contents($root . '/install/static/install.js');
 $errors = [];
 
 foreach ([
-    "'steps.database.title'",
-    "'steps.site.title'",
-    "'steps.review.title'",
-    "'steps.install.title'",
+    "'steps_database_title'",
+    "'steps_site_title'",
+    "'steps_review_title'",
+    "'steps_install_title'",
 ] as $needle) {
     if (!str_contains($helper, $needle)) {
         $errors[] = 'Installer 步骤定义缺少：' . $needle;
@@ -105,6 +105,10 @@ foreach (["'fresh'", "'recover'", "'reinstall'", 'aq_install_database_detect_ins
     if (!str_contains($index . $database, $needle)) {
         $errors[] = '既有数据库安全处理缺少：' . $needle;
     }
+}
+if (!str_contains($index, 'if (!$existingNowCanReset) {')
+    || !str_contains($index, "既有站点 installation_id 在确认后发生变化，Installer 已停止。")) {
+    $errors[] = '重新安装的部分安装分支缺少 installation_id 条件豁免，可能在 20% 阶段被错误拦截。';
 }
 if (!str_contains($database, "'system.installed_version'")
     || !str_contains($database, "'system.installation_id'")

@@ -9,6 +9,7 @@ $root = dirname(__DIR__);
 $errors = [];
 $js = (string) file_get_contents($root . '/install/static/install.js');
 $css = (string) file_get_contents($root . '/install/static/install.css');
+$boot = (string) file_get_contents($root . '/install/static/install-boot.js');
 $template = (string) file_get_contents($root . '/install/template/page.php');
 $install = (string) file_get_contents($root . '/install/include/install.php');
 $state = (string) file_get_contents($root . '/install/include/state.php');
@@ -28,11 +29,11 @@ if ($stepTwoBlock === ''
     || str_contains($stepTwoBlock, 'readingRatio')) {
     $errors[] = '许可轨道必须使用固定阶段位置，不能随 10 秒倒计时逐秒移动。';
 }
-$countdownBlock = preg_match('/navigation\.licenseTimer = window\.setInterval\(\(\) => \{[\s\S]{0,650}?\}, 1000\);/', $js, $matches) === 1
+$countdownBlock = preg_match('/navigation\.licenseTimer = window\.setInterval\(\(\) => \{[\s\S]{0,950}?\}, 1000\);/', $js, $matches) === 1
     ? (string) ($matches[0] ?? '')
     : '';
 if ($countdownBlock === ''
-    || !str_contains($countdownBlock, 'licenseCountdown.textContent')
+    || !str_contains($countdownBlock, 'licenseCountdownText.textContent')
     || str_contains($countdownBlock, 'refreshInstallProgress')
     || str_contains($countdownBlock, 'scheduleInstallProgress')) {
     $errors[] = '10 秒倒计时只能更新文字，禁止触发顶部粒子轨道。';
@@ -46,11 +47,35 @@ if (!str_contains($js, 'scheduleInstallProgress')) {
 if (str_contains($js, 'getComputedStyle(progress)')) {
     $errors[] = '进度刷新仍触发 getComputedStyle 强制样式读取。';
 }
-if (!str_contains($css, '.installer-is-hidden .install-progress__particles')) {
-    $errors[] = '后台标签页没有暂停持续粒子动画。';
+foreach ([
+    'animation: aq-particle-stream-near 2800ms linear infinite',
+    'animation: aq-particle-stream-mid 4300ms linear infinite',
+    'animation: aq-progress-breathe 3200ms',
+    'animation: aq-progress-shine 4200ms',
+] as $requiredAnimation) {
+    if (!str_contains($css, $requiredAnimation)) {
+        $errors[] = '顶部阶段轨道已验收动态效果被删除：' . $requiredAnimation;
+    }
+}
+if (str_contains($template, 'style="--aq-install-progress:')) {
+    $errors[] = '严格 CSP 下禁止用 HTML 内联 style 初始化顶部阶段进度。';
+}
+foreach ([14, 34, 52, 66, 82, 94] as $progressValue) {
+    if (!str_contains($css, '.install-progress[data-progress="' . $progressValue . '"]')) {
+        $errors[] = '顶部阶段轨道缺少外部 CSS 首屏映射：' . $progressValue . '%';
+    }
+}
+foreach (['--aq-progress-near-delay', '--aq-progress-mid-delay', '--aq-progress-shine-delay', '--aq-progress-breathe-delay'] as $phaseVar) {
+    if (str_contains($css, $phaseVar) || str_contains($boot, $phaseVar)) {
+        $errors[] = '禁止使用相位变量补丁重写已验收顶部动画：' . $phaseVar;
+    }
+}
+if (str_contains($js, 'const topValue = 94 +')
+    || str_contains($js, "progress.style.setProperty('--aq-install-progress', `\${topValue}%`)")) {
+    $errors[] = '最终安装事务不得再驱动顶部阶段轨道；真实动态进度只允许出现在 transaction-progress。';
 }
 if (!str_contains($css, '.is-touch-device .install-progress__particles--mid')) {
-    $errors[] = '触控设备没有减少粒子合成层。';
+    $errors[] = '触控设备没有减少顶部静态装饰层。';
 }
 if (!str_contains($css, '.is-touch-device .transaction-progress__particles--mid')) {
     $errors[] = '最终安装事务轨道在触控设备上没有减少持续合成层。';

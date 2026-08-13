@@ -66,6 +66,47 @@ function aq_install_database_support(): array
 }
 
 /**
+ * 判断数据库主机是否为合法的主机名或 IP 地址。
+ */
+function aq_install_database_host_is_valid(string $host): bool
+{
+    $host = trim($host);
+    if ($host === '' || strlen($host) > 255) {
+        return false;
+    }
+
+    $isBracketed = str_starts_with($host, '[') && str_ends_with($host, ']');
+    $address = $isBracketed ? substr($host, 1, -1) : $host;
+    if ($isBracketed) {
+        return filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
+    }
+
+    if (filter_var($address, FILTER_VALIDATE_IP) !== false) {
+        return true;
+    }
+
+    $hostname = rtrim($address, '.');
+    if ($hostname === '' || strlen($hostname) > 253) {
+        return false;
+    }
+
+    // 纯数字点分形式只能是 IPv4，避免把 127.0.0.1.22 当作主机名。
+    if (preg_match('/^\d+(?:\.\d+)+$/', $hostname) === 1) {
+        return false;
+    }
+
+    foreach (explode('.', $hostname) as $label) {
+        if (strlen($label) > 63
+            || preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/', $label) !== 1
+        ) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * 校验主数据库连接参数与运行扩展。
  *
  * @param array<string, mixed> $database
@@ -96,6 +137,10 @@ function aq_install_database_validate(array $database): void
         if (!isset($database[$field]) || trim((string) $database[$field]) === '') {
             throw new RuntimeException('数据库参数缺失：' . $field);
         }
+    }
+
+    if (!aq_install_database_host_is_valid((string) $database['host'])) {
+        throw new RuntimeException('数据库地址格式不正确，请填写合法的主机名或 IP 地址。');
     }
 
     if (strlen((string) $database['host']) > 255
@@ -270,18 +315,73 @@ function aq_install_database_existing_tables(PDO $pdo, string $prefix, string $d
 }
 
 /**
+ * 判断是否为“安装未完成”的 AqTide 部分安装。
+ *
+ * 只有项目已知表、核心表齐全，且 settings / migrations 仍为空时才允许后续清理；
+ * 用户表等其他已写入数据会在界面上明确提示，并要求用户主动确认。
+ *
+ * @param list<string> $existingTables
+ */
+function aq_install_database_detect_empty_partial_installation(PDO $pdo, string $prefix, string $driver, array $existingTables): bool
+{
+    if (!in_array($prefix . 'settings', $existingTables, true)
+        || !in_array($prefix . 'migrations', $existingTables, true)
+        || !in_array($prefix . 'users', $existingTables, true)
+    ) {
+        return false;
+    }
+
+    $knownSuffixes = [
+        'settings',
+        'migrations',
+        'users',
+        'ai_conversations',
+        'blog_posts',
+        'forum_posts',
+        'forums',
+        'identity_apps',
+        'identity_links',
+        'media',
+        'notifications',
+        'threads',
+        'data_subscriptions',
+        'data_outbox',
+        'data_transfer_jobs',
+    ];
+    $knownTables = array_map(static fn (string $suffix): string => $prefix . $suffix, $knownSuffixes);
+    if (array_diff($existingTables, $knownTables) !== []) {
+        return false;
+    }
+
+    try {
+        foreach ([$prefix . 'settings', $prefix . 'migrations'] as $table) {
+            $quotedTable = Schema::quoteIdentifier($table, $driver);
+            if ((int) $pdo->query("SELECT COUNT(*) FROM {$quotedTable}")->fetchColumn() !== 0) {
+                return false;
+            }
+        }
+    } catch (Throwable) {
+        return false;
+    }
+
+    return true;
+}
+
+/**
  * 判断同前缀数据是否属于可识别的 AqTide 安装。
  *
  * 不只凭表名前缀猜测：必须同时存在 settings / migrations，并且 settings 中
  * 能读到合法版本与 32 位 installation_id，才开放“升级/恢复”和“重新安装”。
  *
  * @param list<string> $existingTables
- * @return array{detected:bool,version:string,installation_id:string,site_name:string,site_url:string,locale:string,table_count:int}
+ * @return array{detected:bool,partial:bool,partial_can_reset:bool,version:string,installation_id:string,site_name:string,site_url:string,locale:string,table_count:int}
  */
 function aq_install_database_detect_installation(PDO $pdo, string $prefix, string $driver, array $existingTables): array
 {
     $result = [
         'detected' => false,
+        'partial' => false,
+        'partial_can_reset' => false,
         'version' => '',
         'installation_id' => '',
         'site_name' => '',
@@ -321,6 +421,13 @@ function aq_install_database_detect_installation(PDO $pdo, string $prefix, strin
     if (preg_match('/^\d+\.\d+\.\d+$/', $version) !== 1
         || preg_match('/^[a-f0-9]{32}$/', $installationId) !== 1
     ) {
+        $result['partial'] = true;
+        $result['partial_can_reset'] = aq_install_database_detect_empty_partial_installation(
+            $pdo,
+            $prefix,
+            $driver,
+            $existingTables
+        );
         return $result;
     }
 
@@ -459,7 +566,9 @@ function aq_install_database_reset_existing(array $database): array
     $driver = (string) $database['driver'];
     $tables = aq_install_database_existing_tables($pdo, $prefix, $driver);
     $installation = aq_install_database_detect_installation($pdo, $prefix, $driver, $tables);
-    if (($installation['detected'] ?? false) !== true) {
+    if (($installation['detected'] ?? false) !== true
+        && ($installation['partial_can_reset'] ?? false) !== true
+    ) {
         throw new RuntimeException('当前同前缀数据未通过 AqTide 安装签名校验，拒绝执行重新安装清空。');
     }
 
@@ -747,10 +856,138 @@ function aq_install_database_error_message(PDOException $exception, string $driv
  * 这里不解析并回显完整底层异常，避免泄露主机路径、DSN 或驱动细节；
  * 只返回稳定错误代码和可高亮的字段名，由 Installer i18n 负责最终提示文本。
  *
+ */
+/**
+ * Use native driver diagnostics before falling back to localized text matching.
+ *
+ * @return array{code:string,fields:list<string>}|null
+ */
+function aq_install_precise_connection_error_context(Throwable $exception): ?array
+{
+    $messages = [];
+    $nativeCodes = [];
+    $sqlStates = [];
+    $cursor = $exception;
+
+    while ($cursor instanceof Throwable) {
+        $messages[] = strtolower($cursor->getMessage());
+        $code = strtoupper((string) $cursor->getCode());
+        if ($code !== '' && $code !== '0') {
+            $nativeCodes[] = $code;
+        }
+
+        if ($cursor instanceof PDOException) {
+            $errorInfo = $cursor->errorInfo ?? null;
+            if (is_array($errorInfo)) {
+                if (isset($errorInfo[0]) && is_string($errorInfo[0])) {
+                    $sqlStates[] = strtoupper($errorInfo[0]);
+                }
+                if (isset($errorInfo[1]) && (is_int($errorInfo[1]) || is_string($errorInfo[1]))) {
+                    $nativeCodes[] = strtoupper((string) $errorInfo[1]);
+                }
+                if (isset($errorInfo[2]) && is_string($errorInfo[2])) {
+                    $messages[] = strtolower($errorInfo[2]);
+                }
+            }
+        }
+
+        $cursor = $cursor->getPrevious();
+    }
+
+    $full = implode(' | ', $messages);
+    $codes = array_fill_keys($nativeCodes, true);
+    $states = array_fill_keys($sqlStates, true);
+    $has = static fn (string ...$needles): bool => array_reduce(
+        $needles,
+        static fn (bool $found, string $needle): bool => $found || str_contains($full, strtolower($needle)),
+        false
+    );
+
+    if ($has('数据库地址格式不正确', 'database host format is invalid')) {
+        return ['code' => 'db_host_invalid', 'fields' => ['db_host']];
+    }
+
+    $isRedis = str_contains($full, 'redis');
+    if ($isRedis) {
+        if ($has('extension', 'not loaded')) {
+            return ['code' => 'generic', 'fields' => []];
+        }
+        if ($has('wrongpass', 'noauth', 'authentication failed', '密码验证失败')) {
+            return ['code' => 'redis_auth', 'fields' => ['redis_password']];
+        }
+        if ($has('select failed', 'database selection failed', '数据库选择失败')) {
+            return ['code' => 'redis_database', 'fields' => ['redis_database']];
+        }
+        if ($has('getaddrinfo', 'name or service not known', 'could not resolve', 'could not translate host name')) {
+            return ['code' => 'redis_host', 'fields' => ['redis_host']];
+        }
+        if ($has('connection refused', 'actively refused')) {
+            return ['code' => 'redis_port', 'fields' => ['redis_port']];
+        }
+        if ($has('timed out', 'timeout')) {
+            return ['code' => 'redis_connect', 'fields' => ['redis_host', 'redis_port']];
+        }
+
+        return ['code' => 'redis_connect', 'fields' => ['redis_host', 'redis_port']];
+    }
+
+    // MySQL and PostgreSQL do not reveal whether an authentication failure
+    // came from the username or password, so this remains one credential group.
+    if ((isset($codes['1045']) || isset($states['28P01'])
+        || $has('access denied for user', 'password authentication failed', 'authentication failed'))
+        && !$has('to database', 'permission denied for database')
+    ) {
+        return ['code' => 'db_auth', 'fields' => ['db_user', 'db_password']];
+    }
+
+    // The account authenticated, but it has no access to the selected database.
+    if (isset($codes['1044']) || isset($states['42501'])
+        || ($has('access denied') && $has('to database', 'permission denied for database'))
+    ) {
+        return ['code' => 'db_privilege', 'fields' => ['db_user']];
+    }
+
+    if (isset($codes['1049'])
+        || isset($states['3D000'])
+        || $has('unknown database', 'database does not exist', 'does not exist')
+    ) {
+        return ['code' => 'db_name', 'fields' => ['db_name']];
+    }
+
+    if ($has('php_network_getaddresses', 'getaddrinfo', 'unknown mysql server host', 'name or service not known', 'could not translate host name', 'could not resolve')) {
+        return ['code' => 'db_host', 'fields' => ['db_host']];
+    }
+
+    // A refused endpoint means the host resolved but no service accepted the port.
+    if ($has('connection refused', 'actively refused')) {
+        return ['code' => 'db_port', 'fields' => ['db_port']];
+    }
+
+    if (isset($codes['2002']) || isset($codes['2003'])) {
+        return ['code' => 'db_port', 'fields' => ['db_port']];
+    }
+
+    if ($has('timed out', 'timeout')) {
+        return ['code' => 'db_connect', 'fields' => ['db_host', 'db_port']];
+    }
+
+    if (isset($states['08001']) || isset($states['08006'])) {
+        return ['code' => 'db_connect', 'fields' => ['db_host', 'db_port']];
+    }
+
+    return null;
+}
+
+/**
  * @return array{code:string,fields:list<string>}
  */
 function aq_install_connection_error_context(Throwable $exception): array
 {
+    $precise = aq_install_precise_connection_error_context($exception);
+    if ($precise !== null) {
+        return $precise;
+    }
+
     // ==================== 开始：连接异常字段归类 ====================
     $messages = [];
     $cursor = $exception;

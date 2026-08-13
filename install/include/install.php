@@ -9,39 +9,6 @@ declare(strict_types=1);
  */
 
 /**
- * 安装器读取指定 Locale 的语言文本。
- */
-function aq_install_text(string $root, string $locale, string $file, string $key): string
-{
-    // ==================== 开始：安装语言读取 ====================
-    $allowedLocales = ['zh-CN', 'zh-TW', 'en-US'];
-    if (!in_array($locale, $allowedLocales, true)) {
-        $locale = 'zh-CN';
-    }
-
-    $path = $root . '/source/i18n/' . $locale . '/install/lang_' . $file . '.php';
-    if (!is_file($path)) {
-        return $key;
-    }
-
-    $data = require $path;
-    if (!is_array($data)) {
-        return $key;
-    }
-
-    $value = $data;
-    foreach (explode('.', $key) as $segment) {
-        if (!is_array($value) || !array_key_exists($segment, $value)) {
-            return $key;
-        }
-        $value = $value[$segment];
-    }
-
-    return is_string($value) ? $value : $key;
-    // ==================== 结束：安装语言读取 ====================
-}
-
-/**
  * 返回当前 AqTide 产品版本。
  */
 function aq_install_version(string $root): string
@@ -49,14 +16,14 @@ function aq_install_version(string $root): string
     // ==================== 开始：版本读取 ====================
     $path = $root . '/config/config_global.php';
     if (!is_file($path)) {
-        return '0.1.39';
+        return '0.1.45';
     }
 
     $config = require $path;
 
     return is_array($config)
-        ? (string) ($config['app']['version'] ?? '0.1.39')
-        : '0.1.39';
+        ? (string) ($config['app']['version'] ?? '0.1.45')
+        : '0.1.45';
     // ==================== 结束：版本读取 ====================
 }
 
@@ -482,6 +449,54 @@ function aq_install_remember_database(array $data): void
 }
 
 /**
+ * 保存数据库选择页已经进入配置态的草稿，不把密码写入浏览器或草稿字段。
+ *
+ * @param array<string, mixed> $data
+ */
+function aq_install_remember_database_draft(array $data): void
+{
+    aq_install_remember($data);
+    aq_install_session_start();
+
+    $_SESSION['_aq_install_form']['redis_enabled'] = array_key_exists('redis_enabled', $data) ? '1' : '';
+    unset(
+        $_SESSION['_aq_install_review_confirmed'],
+        $_SESSION['_aq_install_transaction_token']
+    );
+}
+
+/** 清除数据库选择/填写草稿，让用户明确通过按钮重新选择数据库。 */
+function aq_install_clear_database_draft(): void
+{
+    aq_install_session_start();
+
+    foreach ([
+        'db_driver',
+        'db_host',
+        'db_port',
+        'db_name',
+        'db_user',
+        'db_prefix',
+        'redis_enabled',
+        'redis_host',
+        'redis_port',
+        'redis_database',
+        'redis_prefix',
+    ] as $field) {
+        unset($_SESSION['_aq_install_form'][$field]);
+    }
+
+    unset(
+        $_SESSION['_aq_install_secret']['db_password'],
+        $_SESSION['_aq_install_secret']['redis_password'],
+        $_SESSION['_aq_install_database_ready'],
+        $_SESSION['_aq_install_review_confirmed'],
+        $_SESSION['_aq_install_transaction_token']
+    );
+    aq_install_set_database_mode('fresh');
+}
+
+/**
  * 返回 Session 中完整数据库配置源数据。
  *
  * @return array<string, string>
@@ -643,7 +658,8 @@ function aq_install_completed_id(): string
 {
     aq_install_session_start();
     $time = (int) ($_SESSION['_aq_install_completed_at'] ?? 0);
-    if ($time < time() - 1800) {
+    // 安装完成后给用户留出足够的验证时间；仍受同一 Session、CSRF 和 install.lock 身份校验保护。
+    if ($time < time() - 86400) {
         return '';
     }
     return (string) ($_SESSION['_aq_install_completed'] ?? '');
@@ -753,15 +769,18 @@ function aq_install_license_ready(): bool
  *
  * 前端 Checkbox 只负责交互反馈，真正是否允许进入下一阶段由这里再次验证。
  */
-function aq_install_accept_license(mixed $confirmation): void
-{
+function aq_install_accept_license(
+    mixed $confirmation,
+    string $readingError,
+    string $confirmationError
+): void {
     // ==================== 开始：许可显式确认硬校验 ====================
     if (!aq_install_license_ready()) {
-        throw new RuntimeException('请完整阅读许可说明，或等待倒计时结束后再继续。');
+        throw new RuntimeException($readingError);
     }
 
     if (!is_string($confirmation) || !hash_equals('1', $confirmation)) {
-        throw new RuntimeException('请勾选“我已同意并遵守协议”后再继续。');
+        throw new RuntimeException($confirmationError);
     }
 
     aq_install_session_start();
@@ -799,36 +818,36 @@ function aq_install_license_accepted(): bool
  *
  * @return array<int, array{title:string,description:string}>
  */
-function aq_install_steps(string $root, string $locale): array
+function aq_install_steps(array $clang): array
 {
     return [
         1 => [
-            'title' => aq_install_text($root, $locale, 'install', 'steps.welcome.title'),
-            'description' => aq_install_text($root, $locale, 'install', 'steps.welcome.description'),
+            'title' => $clang['steps_welcome_title'],
+            'description' => $clang['steps_welcome_description'],
         ],
         2 => [
-            'title' => aq_install_text($root, $locale, 'install', 'steps.license.title'),
-            'description' => aq_install_text($root, $locale, 'install', 'steps.license.description'),
+            'title' => $clang['steps_license_title'],
+            'description' => $clang['steps_license_description'],
         ],
         3 => [
-            'title' => aq_install_text($root, $locale, 'install', 'steps.check.title'),
-            'description' => aq_install_text($root, $locale, 'install', 'steps.check.description'),
+            'title' => $clang['steps_check_title'],
+            'description' => $clang['steps_check_description'],
         ],
         4 => [
-            'title' => aq_install_text($root, $locale, 'install', 'steps.database.title'),
-            'description' => aq_install_text($root, $locale, 'install', 'steps.database.description'),
+            'title' => $clang['steps_database_title'],
+            'description' => $clang['steps_database_description'],
         ],
         5 => [
-            'title' => aq_install_text($root, $locale, 'install', 'steps.site.title'),
-            'description' => aq_install_text($root, $locale, 'install', 'steps.site.description'),
+            'title' => $clang['steps_site_title'],
+            'description' => $clang['steps_site_description'],
         ],
         6 => [
-            'title' => aq_install_text($root, $locale, 'install', 'steps.review.title'),
-            'description' => aq_install_text($root, $locale, 'install', 'steps.review.description'),
+            'title' => $clang['steps_review_title'],
+            'description' => $clang['steps_review_description'],
         ],
         7 => [
-            'title' => aq_install_text($root, $locale, 'install', 'steps.install.title'),
-            'description' => aq_install_text($root, $locale, 'install', 'steps.install.description'),
+            'title' => $clang['steps_install_title'],
+            'description' => $clang['steps_install_description'],
         ],
     ];
 }

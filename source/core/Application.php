@@ -66,7 +66,7 @@ final class Application
             (string) $this->config->get('app.fallback_locale', 'en-US')
         );
         $this->asset = new Asset(
-            (string) $this->config->get('app.version', '0.1.39')
+            (string) $this->config->get('app.version', '0.1.45')
         );
 
         $loader = new Loader(
@@ -76,7 +76,7 @@ final class Application
         $compiler = new Compiler($loader);
         $templateCache = new TemplateCache(
             $root . '/storage/cache/template',
-            (string) $this->config->get('app.version', '0.1.39'),
+            (string) $this->config->get('app.version', '0.1.45'),
             (string) $this->config->get('runtime.template_compiler_version', '0.1'),
             (bool) $this->config->get('app.debug', false)
         );
@@ -355,7 +355,7 @@ final class Application
             'site' => [
                 'name' => (string) $this->config->get('app.name', 'AqTide'),
                 'url' => (string) $this->config->get('site.url', ''),
-                'version' => (string) $this->config->get('app.version', '0.1.39'),
+                'version' => (string) $this->config->get('app.version', '0.1.45'),
             ],
             'user' => [
                 'logged_in' => false,

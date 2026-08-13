@@ -9,7 +9,8 @@ $root = dirname(__DIR__);
 $template = (string) file_get_contents($root . '/install/template/page.php');
 $script = (string) file_get_contents($root . '/install/static/install.js');
 $css = (string) file_get_contents($root . '/install/static/install.css');
-$license = (string) file_get_contents($root . '/LICENSE');
+$licenseLanguage = require $root . '/source/i18n/zh-CN/install/lang_install.php';
+$licenseDocument = is_array($licenseLanguage) ? (string) ($licenseLanguage['license_document'] ?? '') : '';
 $errors = [];
 
 if (str_contains($template, '$installProgressMap') || preg_match('/\[\s*1\s*=>\s*8\s*,\s*2\s*=>\s*24\s*,\s*3\s*=>\s*52\s*,\s*4\s*=>\s*78\s*\]/', $template) === 1) {
@@ -36,7 +37,7 @@ foreach (['animateProgress = false', 'initPage(oldProgress, true)', 'refreshInst
 }
 
 if (!str_contains($script, '浏览器整页刷新直接落在当前状态')
-    || !str_contains($script, '倒计时只更新文字，绝不驱动顶部轨道或粒子填充')) {
+    || !str_contains($script, '倒计时只更新右上角状态文字，绝不驱动顶部轨道、Stage 位移或粒子填充')) {
     $errors[] = '缺少整页刷新不重播或倒计时与轨道解耦规则。';
 }
 
@@ -71,9 +72,10 @@ if (!str_contains($template, 'data-transaction-progress')
     $errors[] = '正式安装事务必须从真实 1% 起步并显示 1%-100% 数字提示。';
 }
 
-if (!str_contains($license, 'Installer 阅读与确认流程')
-    || !str_contains($license, '“阅读完成”仅代表可以进行下一步确认')) {
-    $errors[] = '被移除的页面阅读说明没有收敛进 LICENSE 正文。';
+if (!str_contains($licenseDocument, 'Installer 阅读与确认流程')
+    || !str_contains($licenseDocument, '“阅读完成”仅代表可以进行下一步确认')
+    || str_contains($template, "file_get_contents($root . '/LICENSE')")) {
+    $errors[] = '许可正文必须由 source/i18n/zh-CN/install/lang_install.php 提供，页面不得重新直接读取根 LICENSE。';
 }
 
 if ($errors !== []) {

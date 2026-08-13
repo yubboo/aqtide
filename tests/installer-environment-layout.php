@@ -43,7 +43,7 @@ if (!str_contains($css, '.install-progress__environment-summary')
 
 // ==================== 开始：错误反馈位置 ====================
 $alertPosition = strpos($template, 'environment-action-alert');
-$refreshPosition = strpos($template, "aq_install_text(\$root, \$locale, 'check', 'refresh')", $alertPosition === false ? 0 : $alertPosition);
+$refreshPosition = strpos($template, "\$checklang['refresh']", $alertPosition === false ? 0 : $alertPosition);
 
 if ($alertPosition === false || $refreshPosition === false) {
     $errors[] = '环境检测底栏缺少“错误提示 → 重新检测”操作组。';

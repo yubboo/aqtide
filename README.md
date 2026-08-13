@@ -1,8 +1,58 @@
-# AqTide 0.1.39
+# AqTide 0.1.45
 
 AqTide 是面向 CMS、强论坛 BBS 与 AI 场景设计的模块化 PHP 平台。0.1.x 当前重点是把启动、配置、安装、路由、模块、国际化、AqTpl、主题与安全边界逐步做成可真实部署和持续演进的基础平台。
 
 
+
+
+## 0.1.45 Installer 语言变量显式化
+
+- `source/i18n/{locale}/install/lang_install.php` 直接定义 `$clang`，`lang_check.php` 定义 `$checklang`，`lang_database.php` 定义 `$dblang`。
+- `install/index.php` 在 Locale 白名单校验后一次 `require` 三个语言文件，模板和 Installer 后端都直接数组索引，不再经过 `aq_install_language()` / `aq_install_text()`。
+- 三个语言文件仍 `return` 自己定义的同一数组，以保持 AqTide Core i18n 和三语言一致性审核兼容；没有新增第二套语言目录。
+- 0.1.44 已验收的顶部动态进度和刷新稳定实现保持冻结，本版本不改 UI 动画。
+
+## 0.1.44 顶部进度 CSP 首屏稳定修复
+
+- 修复 0.1.43 顶部进度在严格 `style-src 'self'` CSP 下首屏变成 0% 的问题：不再依赖 HTML 内联 `style` 初始化 CSS 变量。
+- PHP 只输出真实 `data-progress` 数值，外部 `install.css` 在浏览器第一帧直接映射对应 `--aq-install-progress`；刷新时无需等待 JavaScript 再把进度从左侧推进到当前位置。
+- 删除 0.1.43 新增的浏览器时间负 `animation-delay` 相位补丁，顶部粒子流、扫光和手柄呼吸恢复 0.1.34 已验收的原始动态实现。
+- JavaScript 仍只在用户真实向前切换步骤时执行进度补间；F5 / Ctrl+R 初始化只同步状态，不改写进度几何位置。
+- 正式安装页内部真实事务进度、逐表创建、协议圆形倒计时、Installer 扁平 i18n、数据库/Redis 字段反馈均保持不变。
+
+## 0.1.43 顶部动态效果恢复与刷新相位稳定
+
+- 恢复 0.1.34 已验收的顶部阶段进度粒子、扫光与手柄呼吸效果；不再以“修刷新”为理由删除既有功能。
+- 顶部真实进度位置继续由 PHP 首屏输出；硬刷新初始化不再由 JavaScript 二次改写进度几何位置。
+- 0.1.43 曾尝试使用 CSS 前置时间相位锚点解决刷新扫动；0.1.44 已确认严格 CSP 下内联首屏进度变量被浏览器拒绝才是“进度消失”的直接根因，并移除该相位补丁。
+- 正式安装页内部真实事务进度、逐表创建、协议圆形倒计时、Installer 扁平 i18n 和数据库/Redis 字段反馈保持不变。
+
+## 0.1.42 Discuz 风格 Installer i18n 与刷新静态轨道
+
+- 对照 Discuz X5 Installer 的 `source/i18n/*/install/lang_install.php`、`install/index.php` 与 `install_function.php`：采用“语言文件一次加载、单层 Key、模板直接索引”的思路，同时保持 AqTide 既定 `source/i18n/{locale}/install/` 目录和纯数组返回规范。
+- Installer 三类语言文件使用单层扁平 Key，并在文件内直接定义 `$clang / $checklang / $dblang`；`install/index.php` 一次 `require` 后模板与后端直接 `$clang['welcome_title']` 读取，不再经过二次语言加载器。
+- Installer 已删除 `aq_install_language()` / `aq_install_text()` 二次加载层；后端流程也直接使用 `$clang / $checklang / $dblang`。用户输入、数据库返回、网络错误等动态数据仍按输出上下文显式编码。
+- 协议页圆形倒计时改为绝对定位到正文右侧，不再占用 Grid 第二列，因此正文恢复完整宽度；窄屏时圆圈回收到卡片内部。
+- 顶部阶段进度条取消粒子平移、扫光和呼吸等持续动画，硬刷新第一帧直接使用服务端真实进度位置；最终安装事务的内部动态进度条仍保留真实 1%-100% 动态效果。
+- 最终安装事务不再反向驱动顶部阶段进度条，避免轮询或刷新时顶部手柄产生视觉跳动。
+
+## 0.1.41 Installer 圆形阅读状态与模板 i18n 简化
+
+- 协议正文上移，与右侧阅读状态同一水平起点；倒计时改为独立圆形数字，结束后原位切换为勾选，不再显示长胶囊文字。
+- 圆形阅读状态只占右侧固定窄列，不制造额外顶部工具栏高度；协议正文继续承担滚动阅读门槛，服务端确认逻辑不变。
+- Installer PHP 模板新增一次性 HTML 安全语言包：`$clang / $checklang / $dblang`，普通语言输出改为 `<?= $clang['welcome.title'] ?>` 这一类直接引用。
+- `aq_install_language_view()` 在加载阶段统一完成 HTML 转义并缓存语言文件；原来的 `aq_install_escape(aq_install_text(...))` 重复链从页面模板中移除。
+- `<?= ... ?>` 继续作为原生 PHP 模板的标准 echo 简写使用；它不依赖 `short_open_tag`。JavaScript、URL、动态用户数据等非 HTML 语言上下文仍使用各自专用编码，避免为了“写得短”牺牲安全边界。
+- Installer 唯一语言目录仍为 `source/i18n/{locale}/install/`，没有新增任何平行语言系统。
+
+## 0.1.40 Installer 协议页 i18n 与阅读状态优化
+
+- 协议页删除原来的整行“正在阅读/已阅读”状态盒，仅保留右上角轻量倒计时胶囊；倒计时结束后原位切换为“已阅读，可确认”，不制造布局位移。
+- AqTide 顶部品牌区增加“安装向导”提示，并与 Installer 版本一起由既定 `source/i18n/{locale}/install/lang_install.php` 控制。
+- Installer 协议正文不再直接读取根目录 `LICENSE` 展示，改由 `source/i18n/zh-CN/install/lang_install.php`、`zh-TW`、`en-US` 中的 `license.document` 提供；`{version}` / `{seconds}` 使用受控占位符。
+- 协议阅读错误、倒计时、完成状态、按钮、底部提示继续统一走 Installer i18n；没有新增 `install/languages/` 或第二套语言加载器。
+- 项目开发规则与架构检查新增 Installer i18n 唯一目录约束，防止后续再次绕开既定项目骨架。
+- 顶部唯一阶段进度、正式安装事务动态进度、逐表创建过程、刷新稳定、数据库/Redis 反馈等已验收行为均未重写。
 
 
 ## 0.1.39 Installer 外壳上下留白优化

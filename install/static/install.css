@@ -1,5 +1,5 @@
 /*
- * AqTide Installer 0.1.39 独立样式。
+ * AqTide Installer 0.1.45 独立样式。
  *
  * 设计目标：欢迎页极简、协议阅读明确、环境检测卡片化、操作位置稳定。
  * 安装完成删除 install/ 后，本文件会一起消失。
@@ -617,6 +617,23 @@ svg {
     font-size: 10px;
 }
 
+.brand__wizard {
+    min-height: 26px;
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    margin-left: 2px;
+    padding: 0 10px;
+    border: 1px solid rgba(91, 124, 210, .18);
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(239, 245, 255, .96), rgba(247, 242, 255, .90));
+    color: #5b70c8;
+    font-size: 11px;
+    font-weight: 760;
+    letter-spacing: .02em;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .92);
+}
+
 .locale-menu {
     position: relative;
     z-index: 20;
@@ -795,6 +812,44 @@ svg {
     box-shadow: inset 0 1px 2px rgba(22, 39, 66, .08), 0 1px 0 rgba(255, 255, 255, .92);
 }
 
+/*
+ * 0.1.45：严格 CSP 下的首屏真实进度。
+ * Installer 使用 style-src 'self'，因此不允许依赖 HTML 内联 style。
+ * PHP 只输出 data-progress，外部 CSS 在第一帧直接提供对应变量；
+ * JS 仅在真实交互向前推进时覆盖该变量，不参与硬刷新首屏定位。
+ */
+.install-progress[data-progress="14"] { --aq-install-progress: 14%; }
+.install-progress[data-progress="22"] { --aq-install-progress: 22%; }
+.install-progress[data-progress="23"] { --aq-install-progress: 23%; }
+.install-progress[data-progress="24"] { --aq-install-progress: 24%; }
+.install-progress[data-progress="25"] { --aq-install-progress: 25%; }
+.install-progress[data-progress="26"] { --aq-install-progress: 26%; }
+.install-progress[data-progress="27"] { --aq-install-progress: 27%; }
+.install-progress[data-progress="28"] { --aq-install-progress: 28%; }
+.install-progress[data-progress="29"] { --aq-install-progress: 29%; }
+.install-progress[data-progress="30"] { --aq-install-progress: 30%; }
+.install-progress[data-progress="31"] { --aq-install-progress: 31%; }
+.install-progress[data-progress="32"] { --aq-install-progress: 32%; }
+.install-progress[data-progress="33"] { --aq-install-progress: 33%; }
+.install-progress[data-progress="34"] { --aq-install-progress: 34%; }
+.install-progress[data-progress="35"] { --aq-install-progress: 35%; }
+.install-progress[data-progress="36"] { --aq-install-progress: 36%; }
+.install-progress[data-progress="37"] { --aq-install-progress: 37%; }
+.install-progress[data-progress="38"] { --aq-install-progress: 38%; }
+.install-progress[data-progress="39"] { --aq-install-progress: 39%; }
+.install-progress[data-progress="40"] { --aq-install-progress: 40%; }
+.install-progress[data-progress="41"] { --aq-install-progress: 41%; }
+.install-progress[data-progress="42"] { --aq-install-progress: 42%; }
+.install-progress[data-progress="43"] { --aq-install-progress: 43%; }
+.install-progress[data-progress="44"] { --aq-install-progress: 44%; }
+.install-progress[data-progress="45"] { --aq-install-progress: 45%; }
+.install-progress[data-progress="46"] { --aq-install-progress: 46%; }
+.install-progress[data-progress="48"] { --aq-install-progress: 48%; }
+.install-progress[data-progress="52"] { --aq-install-progress: 52%; }
+.install-progress[data-progress="66"] { --aq-install-progress: 66%; }
+.install-progress[data-progress="82"] { --aq-install-progress: 82%; }
+.install-progress[data-progress="94"] { --aq-install-progress: 94%; }
+
 .install-progress__fill {
     position: absolute;
     inset: 2px;
@@ -919,6 +974,7 @@ svg {
         0 0 24px rgba(204, 135, 236, .23);
 }
 
+
 @keyframes aq-particle-stream-near {
     0% { transform: translate3d(-160px, 0, 0); opacity: .56; }
     35% { opacity: .96; }
@@ -948,6 +1004,7 @@ svg {
     0%, 100% { transform: translate3d(-50%, -50%, 0) scale(.985); }
     50% { transform: translate3d(-50%, -50%, 0) scale(1.045); }
 }
+
 /* ==================== 结束：动态粒子安装进度 ==================== */
 
 /* ==================== 开始：Installer 内容与固定操作区 ==================== */
@@ -1128,91 +1185,104 @@ svg {
 
 /* ==================== 开始：许可协议页 ==================== */
 .stage--license {
+    position: relative;
     width: min(100%, 790px);
     height: 100%;
     min-height: 0;
+}
+
+.stage--license > form {
+    display: none;
+}
+
+/*
+ * 阅读倒计时属于协议正文的辅助状态，不参与正文布局宽度计算。
+ * 桌面端将圆形状态绝对定位到正文右侧，避免为了 40px 小组件把整份协议向左挤压。
+ */
+.license-toolbar {
+    position: absolute;
+    z-index: 4;
+    top: 2px;
+    right: -56px;
     display: flex;
-    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    margin: 0;
+    pointer-events: none;
 }
 
-.license-status {
-    display: grid;
-    grid-template-columns: 34px minmax(0, 1fr) auto;
-    gap: 11px;
-    align-items: center;
-    margin-bottom: 12px;
-    padding: 11px 12px;
-    border: 1px solid #e5e8ed;
-    border-radius: 12px;
-    background: #fafbfc;
-}
-
-.license-status__icon {
-    width: 32px;
-    height: 32px;
-    display: grid;
+.license-countdown {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    display: inline-grid;
     place-items: center;
-    border-radius: 9px;
-    background: #f0f2f5;
-    color: #737b87;
+    padding: 0;
+    border: 1px solid rgba(111, 132, 170, .18);
+    border-radius: 50%;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .88), rgba(243, 247, 253, .80));
+    color: #61739f;
+    font-size: 12px;
+    font-weight: 780;
+    line-height: 1;
+    box-shadow:
+        0 7px 20px rgba(49, 70, 102, .06),
+        inset 0 1px 0 rgba(255, 255, 255, .98);
+    transition:
+        border-color 160ms var(--aq-ease-out),
+        background-color 160ms var(--aq-ease-out),
+        color 160ms var(--aq-ease-out),
+        box-shadow 160ms var(--aq-ease-out);
 }
 
-.license-status__icon svg {
-    width: 16px;
-    height: 16px;
+.license-countdown__number {
+    grid-area: 1 / 1;
+    min-width: 1ch;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.license-countdown__icon {
+    grid-area: 1 / 1;
+    width: 18px;
+    height: 18px;
+    display: none;
+    place-items: center;
+    color: #23875b;
+}
+
+.license-countdown__icon svg {
+    width: 17px;
+    height: 17px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.6;
+    stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
 }
 
-.license-status strong,
-.license-status small {
-    display: block;
+.license-countdown.is-ready {
+    border-color: rgba(83, 180, 133, .24);
+    background: linear-gradient(145deg, rgba(240, 252, 246, .90), rgba(250, 255, 252, .84));
+    color: #23875b;
+    box-shadow:
+        0 7px 20px rgba(50, 140, 96, .06),
+        inset 0 1px 0 rgba(255, 255, 255, .98);
 }
 
-.license-status strong {
-    color: #303640;
-    font-size: 11px;
+.license-countdown.is-ready .license-countdown__number {
+    display: none;
 }
 
-.license-status small {
-    margin-top: 2px;
-    color: var(--aq-text-tertiary);
-    font-size: 10px;
-}
-
-.license-countdown {
-    min-width: 48px;
-    padding: 6px 9px;
-    border-radius: 8px;
-    background: #eef0f3;
-    color: #6f7681;
-    font-size: 10px;
-    font-weight: 720;
-    text-align: center;
-}
-
-.license-status.is-ready {
-    border-color: #cce8d8;
-    background: #f5fbf7;
-}
-
-.license-status.is-ready .license-status__icon {
-    background: var(--aq-success-soft);
-    color: var(--aq-success);
-}
-
-.license-status.is-ready .license-countdown {
-    background: var(--aq-success-soft);
-    color: var(--aq-success);
+.license-countdown.is-ready .license-countdown__icon--ready {
+    display: inline-grid;
 }
 
 .license-document {
     position: relative;
-    flex: 1 1 auto;
-    height: auto;
+    width: 100%;
+    height: 100%;
     min-height: 400px;
     overflow: auto;
     border: 1px solid var(--aq-border);
@@ -1253,7 +1323,6 @@ svg {
     pointer-events: none;
     background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #fff);
 }
-
 /* ==================== 结束：许可协议页 ==================== */
 
 /* ==================== 开始：环境检测画廊 ==================== */
@@ -1862,6 +1931,10 @@ svg {
     transition: transform 140ms var(--aq-ease-out), background-color 140ms var(--aq-ease-out), border-color 140ms var(--aq-ease-out), color 140ms var(--aq-ease-out), box-shadow 140ms var(--aq-ease-out);
 }
 
+.button[hidden] {
+    display: none;
+}
+
 .button svg {
     width: 14px;
     height: 14px;
@@ -1930,6 +2003,70 @@ svg {
 
 .button.is-loading .button__spinner {
     display: block;
+}
+
+.install-shell--step-4 .install-actions__right .button--small {
+    min-width: 88px;
+}
+
+.database-action-alert {
+    min-width: 0;
+    max-width: min(420px, 34vw);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 10px;
+    border: 1px solid rgba(210, 69, 69, .16);
+    border-radius: 10px;
+    background: rgba(255, 245, 245, .92);
+    color: #b84242;
+    font-size: 10px;
+    font-weight: 620;
+    line-height: 1.35;
+}
+
+.database-action-alert > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.database-action-alert[hidden] {
+    display: none;
+}
+
+.database-action-alert__icon {
+    width: 18px;
+    height: 18px;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: rgba(210, 69, 69, .10);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.environment-refresh-button {
+    min-width: 104px;
+    gap: 6px;
+}
+
+.environment-refresh-button__duration {
+    color: #7b8b9f;
+    font-size: 9px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.environment-refresh-button.is-complete {
+    border-color: rgba(83, 180, 133, .24);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(242, 252, 247, .86));
+    color: #3d8f69;
+}
+
+.environment-refresh-button.is-loading {
+    cursor: progress;
 }
 
 @keyframes aq-spin {
@@ -2056,7 +2193,7 @@ svg {
 
 .locale-menu__trigger,
 .install-progress,
-.license-status,
+.license-countdown,
 .license-document,
 .check-summary article,
 .check-card,
@@ -2117,7 +2254,7 @@ svg {
     background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, .86));
 }
 
-.license-status.is-ready,
+.license-countdown.is-ready,
 .connection-result.is-success,
 .notice--success {
     border-color: rgba(83, 180, 133, .20);
@@ -2259,18 +2396,22 @@ svg {
         height: auto;
     }
 
+    .license-toolbar {
+        top: 10px;
+        right: 10px;
+    }
+
     .license-document {
         height: auto;
         min-height: 420px;
-    }
-
-    .license-status {
-        grid-template-columns: 30px minmax(0, 1fr);
+        padding-top: 48px;
     }
 
     .license-countdown {
-        grid-column: 2;
-        width: fit-content;
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
     }
 
     .check-card > summary {
@@ -2317,15 +2458,12 @@ svg {
 }
 /* ==================== 结束：响应式布局 ==================== */
 
-/* ==================== 开始：0.1.24 动画性能保护 ==================== */
-/* 后台标签页主动暂停持续动画，避免 Installer 留在后台长期占用合成线程。 */
-.installer-is-hidden .install-progress__particles,
-.installer-is-hidden .install-progress__shine,
-.installer-is-hidden .install-progress__thumb {
-    animation-play-state: paused !important;
-}
-
-/* 触控设备保留一层粒子即可，减少移动 GPU 的持续合成负担。 */
+/* ==================== 开始：顶部阶段轨道刷新稳定与动态保护 ==================== */
+/*
+ * 顶部轨道保留已验收的粒子、扫光和手柄呼吸效果，但动画相位由服务端时间锚定。
+ * F5 / Ctrl+R 只允许装饰继续运动，禁止填充位置或手柄从 0% 重播到当前阶段。
+ * 最终安装真实 1%-100% 进度仍只由 transaction-progress 承担。
+ */
 .is-touch-device .install-progress__particles--mid,
 .is-touch-device .install-progress__shine {
     display: none;
@@ -2333,9 +2471,8 @@ svg {
 
 .is-touch-device .install-progress__particles--near {
     opacity: .72;
-    animation-duration: 4200ms;
 }
-/* ==================== 结束：0.1.24 动画性能保护 ==================== */
+/* ==================== 结束：顶部阶段轨道刷新稳定与动态保护 ==================== */
 
 /* ==================== 开始：减少动态效果 ==================== */
 @media (prefers-reduced-motion: reduce) {
@@ -2374,6 +2511,17 @@ svg {
 
 [data-installer-root].is-entering {
     opacity: .985;
+}
+
+[data-installer-root].is-check-refresh,
+[data-installer-root].is-check-refresh.is-navigating,
+[data-installer-root].is-check-refresh.is-entering {
+    opacity: 1;
+    transition: none;
+}
+
+[data-installer-root].is-check-refresh.is-entering .stage {
+    animation: none;
 }
 
 .installer-is-navigating {
@@ -2496,34 +2644,36 @@ svg {
 }
 
 .database-choice {
-    padding: 18px;
-    border: 1px solid rgba(139, 158, 188, .18);
-    border-radius: 18px;
-    background: linear-gradient(145deg, rgba(255, 255, 255, .88), rgba(248, 251, 255, .72));
-    box-shadow:
-        0 14px 38px rgba(45, 65, 96, .055),
-        inset 0 1px 0 rgba(255, 255, 255, .96);
+    --database-card-gap: 12px;
+    width: min(820px, 100%);
+    margin: 0 auto;
+    padding: 8px 0 0;
 }
 
 .database-choice__heading h2 {
-    margin: 4px 0 0;
+    margin: 0;
     color: var(--aq-text-primary);
-    font-size: 16px;
+    font-size: 22px;
+    font-weight: 780;
     letter-spacing: -.02em;
+    text-align: center;
 }
 
 .database-choice__heading p {
-    margin: 6px 0 0;
+    max-width: 520px;
+    margin: 8px auto 0;
     color: var(--aq-text-tertiary);
-    font-size: 10px;
-    line-height: 1.65;
+    font-size: 11px;
+    line-height: 1.55;
+    text-align: center;
 }
 
-.database-choice-grid {
+.database-choice-grid--primary {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--database-card-gap);
+    width: min(690px, 100%);
+    margin: 22px auto 0;
 }
 
 .database-choice-card {
@@ -2546,6 +2696,18 @@ svg {
         transform 150ms var(--aq-ease-out);
 }
 
+.database-choice__redis {
+    display: flex;
+    width: min(690px, 100%);
+    justify-content: center;
+    margin: 14px auto 0;
+}
+
+.database-choice__redis .database-choice-card {
+    width: calc((100% - (2 * var(--database-card-gap))) / 3);
+    min-height: 142px;
+}
+
 .database-choice-card input {
     position: absolute;
     inline-size: 1px;
@@ -2561,6 +2723,26 @@ svg {
     gap: 8px;
 }
 
+.database-choice-card__recommend {
+    display: inline-flex;
+    min-height: 21px;
+    align-items: center;
+    padding: 0 7px;
+    border: 1px solid rgba(88, 127, 216, .16);
+    border-radius: 999px;
+    background: rgba(239, 247, 255, .82);
+    color: #5f80bd;
+    font-size: 8px;
+    font-weight: 760;
+    white-space: nowrap;
+}
+
+.database-choice-card__recommend--redis {
+    border-color: rgba(204, 100, 132, .16);
+    background: rgba(255, 242, 247, .84);
+    color: #b2607a;
+}
+
 .database-choice-card__mark {
     display: inline-grid;
     place-items: center;
@@ -2573,6 +2755,22 @@ svg {
     font-size: 10px;
     font-weight: 800;
     letter-spacing: .02em;
+    transition: transform 220ms var(--aq-ease-out), box-shadow 220ms var(--aq-ease-out);
+}
+
+.database-choice-card__icon {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.55;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.database-choice-card__mark--redis .database-choice-card__icon {
+    fill: currentColor;
+    stroke: none;
 }
 
 .database-choice-card__mark--pgsql {
@@ -2615,7 +2813,7 @@ svg {
     display: block;
     margin-top: 6px;
     color: #8a929f;
-    font-size: 9px;
+    font-size: 10px;
     line-height: 1.55;
 }
 
@@ -2627,6 +2825,13 @@ svg {
         0 10px 28px rgba(60, 100, 185, .08),
         0 0 0 3px rgba(76, 126, 236, .055),
         inset 0 1px 0 rgba(255, 255, 255, 1);
+    animation: database-card-select 420ms var(--aq-ease-out);
+}
+
+.database-choice-card:focus-within {
+    outline: 0;
+    border-color: rgba(75, 123, 227, .52);
+    box-shadow: 0 0 0 4px rgba(76, 126, 236, .09), 0 10px 28px rgba(60, 100, 185, .08);
 }
 
 .database-choice-card.is-unavailable {
@@ -2641,18 +2846,10 @@ svg {
     background: linear-gradient(145deg, rgba(247, 251, 255, .94), rgba(255, 242, 249, .76));
 }
 
-.database-choice__actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    margin-top: 16px;
-}
-
-.database-choice__actions > span {
-    color: #8b929d;
-    font-size: 9px;
-    line-height: 1.5;
+@keyframes database-card-select {
+    0% { transform: translateY(0) scale(.985); }
+    55% { transform: translateY(-3px) scale(1.012); }
+    100% { transform: translateY(0) scale(1); }
 }
 
 .js .database-configurator:not(.is-configuring) .database-details {
@@ -2661,6 +2858,19 @@ svg {
 
 .js .database-configurator.is-configuring .database-choice {
     display: none;
+}
+
+/* 硬刷新时由 install-boot.js 提前标记草稿，首屏直接保持填写态，避免卡片页闪现。 */
+html.js.has-database-draft .database-configurator:not(.is-configuring) .database-choice {
+    display: none;
+}
+
+html.js.has-database-draft .database-configurator:not(.is-configuring) .database-details {
+    display: grid;
+}
+
+html.js.has-database-draft .install-progress[data-progress-step="4"] {
+    --aq-install-progress: 52%;
 }
 
 .database-details {
@@ -2749,17 +2959,25 @@ svg {
 
 @media (hover: hover) and (pointer: fine) {
     .database-choice-card:not(.is-unavailable):hover {
-        transform: translateY(-2px);
+        transform: translateY(-5px);
         border-color: rgba(94, 132, 211, .34);
         box-shadow:
-            0 14px 30px rgba(53, 75, 112, .075),
+            0 18px 34px rgba(53, 75, 112, .10),
             inset 0 1px 0 rgba(255, 255, 255, 1);
+    }
+
+    .database-choice-card:not(.is-unavailable):hover .database-choice-card__mark {
+        transform: translateY(-2px) rotate(-3deg) scale(1.06);
     }
 }
 
 @media (max-width: 860px) {
-    .database-choice-grid {
+    .database-choice-grid--primary {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .database-choice__redis .database-choice-card {
+        width: calc((100% - var(--database-card-gap)) / 2);
     }
 
     .configure-pair {
@@ -2769,24 +2987,16 @@ svg {
 
 @media (max-width: 560px) {
     .database-choice {
-        padding: 14px;
+        --database-card-gap: 8px;
+        padding-top: 4px;
     }
 
-    .database-choice-grid {
+    .database-choice-grid--primary {
+        --database-card-gap: 8px;
         gap: 8px;
     }
 
-    .database-choice-card {
-        min-height: 132px;
-        padding: 12px;
-    }
-
-    .database-choice__actions {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    .database-choice__actions .button {
+    .database-choice__redis .database-choice-card {
         width: 100%;
     }
 
@@ -3023,9 +3233,7 @@ svg {
 .notice__icon { font-size: 13px; }
 
 /* 许可协议页。 */
-.license-status strong { font-size: 13px; }
-.license-status small { font-size: 12px; line-height: 1.5; }
-.license-countdown { min-width: 56px; font-size: 12px; }
+.license-countdown { font-size: 12px; }
 .license-document pre { font: 13px/1.8 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
 /* 环境检测：摘要、分类与每个真实检测项全部提升。 */
@@ -3269,18 +3477,9 @@ svg {
 
 /* 0.1.21：轨道只保留一个当前位置手柄，不再叠加阶段圆点，避免视觉上出现第二个“进度点”。 */
 
-/* 许可页说明只保留一份：正文 LICENSE。外部只保留实时阅读状态与显式确认控件。 */
-.stage--license {
-    padding-top: 2px;
-}
-
-/* 协议正文吃满内容区剩余高度，仅保留状态卡与固定底栏之间必要留白。 */
-.stage--license .license-status {
-    flex: 0 0 auto;
-}
-
+/* 许可页正文保持完整宽度；右侧圆形倒计时使用绝对定位，不参与正文布局。 */
 .stage--license .license-document {
-    flex: 1 1 auto;
+    min-width: 0;
 }
 
 @media (max-width: 700px) {
@@ -3793,6 +3992,30 @@ svg {
 
 .review-warning p { margin: 0; }
 
+.review-warning--footer {
+    min-width: 0;
+    max-width: min(460px, 32vw);
+    margin: 0;
+    padding: 7px 10px;
+    gap: 7px;
+    border-radius: 10px;
+    font-size: 10px;
+    line-height: 1.35;
+}
+
+.review-warning--footer > span {
+    width: 18px;
+    height: 18px;
+    font-size: 9px;
+}
+
+.review-warning--footer p {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* 二次确认弹窗：仅一层 backdrop blur，避免和页面卡片形成多层实时模糊。 */
 .install-confirm-modal {
     position: fixed;
@@ -3926,12 +4149,13 @@ svg {
     overflow: hidden;
     border-radius: inherit;
     background: linear-gradient(90deg, #d9efff 0%, #8fd0ff 20%, #3b97ff 46%, #536fdb 72%, #d58ce9 100%);
-    background-size: 220% 100%;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    background-position: 0 0;
 }
 
 .transaction-progress.is-running .transaction-progress__fill {
-    animation: aq-transaction-flow 1600ms linear infinite;
-    transition: width 360ms cubic-bezier(.2, .8, .2, 1);
+    animation: none;
 }
 
 .transaction-progress__particles,
@@ -4155,6 +4379,32 @@ svg {
         padding: 40px 30px 44px;
     }
 
+    /* 步骤内容较短时在可视舞台内垂直居中，避免顶部拥挤、底部留白失衡。 */
+    .install-shell--step-3 .install-content {
+        display: grid;
+        align-content: safe center;
+    }
+
+    .install-shell--step-4 .install-content {
+        display: grid;
+        align-content: center;
+        overflow-anchor: none;
+    }
+
+    .install-shell--step-7 .install-content {
+        display: grid;
+        align-content: center;
+    }
+
+    .install-shell--step-7 .stage--installing {
+        min-height: 0;
+    }
+
+    .install-shell--step-4 .stage--configure {
+        min-height: 0;
+        transform: translateY(-12px);
+    }
+
     .stage,
     .stage--checks,
     .stage--license,
@@ -4312,45 +4562,101 @@ svg {
 /* 管理员密码：强度反馈只保留一行，输入前隐藏；8 字符仍是服务器最低边界。 */
 .password-strength {
     display: grid;
-    grid-template-columns: auto minmax(92px, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 38%);
+    grid-template-areas: 'track message';
     align-items: center;
-    gap: 9px;
+    column-gap: 22px;
     width: 100%;
     min-width: 0;
-    padding: 0 2px;
-}
-
-.password-strength__meta {
-    display: contents;
-}
-
-.password-strength__meta > span {
+    padding: 3px 0;
     color: #8b95a3;
-    font-size: 10px;
-    white-space: nowrap;
-}
-
-.password-strength__meta strong {
-    min-width: 28px;
-    color: #8d96a3;
-    font-size: 10px;
-    font-weight: 760;
-    text-align: right;
-    white-space: nowrap;
+    transition: color 180ms var(--aq-ease-out);
 }
 
 .password-strength__track {
+    grid-area: track;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 5px;
+    gap: 4px;
     min-width: 0;
 }
 
 .password-strength__track i {
-    height: 4px;
+    position: relative;
+    overflow: hidden;
+    height: 7px;
     border-radius: 999px;
-    background: #e9edf3;
-    transition: background-color 160ms var(--aq-ease-out), box-shadow 160ms var(--aq-ease-out);
+    background: #e9edf2;
+    box-shadow: inset 0 1px 1px rgba(93, 112, 140, .06);
+    transition: box-shadow 180ms var(--aq-ease-out);
+}
+
+.password-strength__track i::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 180ms var(--aq-ease-out);
+}
+
+.password-strength__message {
+    grid-area: message;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+    min-height: 24px;
+    color: currentColor;
+    font-size: 11px;
+    font-weight: 680;
+    line-height: 1.35;
+    text-align: right;
+}
+
+.password-strength__message strong {
+    min-width: 0;
+    overflow: hidden;
+    color: currentColor;
+    font-size: inherit;
+    font-weight: inherit;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.password-strength__icon {
+    display: inline-flex;
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    color: currentColor;
+}
+
+.password-strength__icon svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.password-strength__icon .password-face__mouth {
+    display: none;
+}
+
+.password-strength__icon[data-state="weak"] .password-face__mouth--weak,
+.password-strength__icon[data-state="fair"] .password-face__mouth--fair,
+.password-strength__icon[data-state="strong"] .password-face__mouth--strong,
+.password-strength__icon[data-state="very-strong"] .password-face__mouth--strong {
+    display: block;
 }
 
 .password-strength small {
@@ -4363,25 +4669,53 @@ svg {
 }
 
 /* 四档颜色统一在这里定义，禁止后续再叠第二套同名覆盖规则。 */
-.password-strength[data-level="weak"] .password-strength__meta strong { color: #d9545d; }
-.password-strength[data-level="weak"] .password-strength__track i:nth-child(1) {
-    background: #e36268;
-    box-shadow: 0 0 8px rgba(227, 98, 104, .12);
+.password-strength[data-level="weak"] { color: #d86f76; }
+.password-strength[data-level="fair"] { color: #d98d63; }
+.password-strength[data-level="strong"] { color: #6e9fce; }
+.password-strength[data-level="very-strong"] { color: #c28ca9; }
+
+.password-strength[data-level="weak"] .password-strength__track i:nth-child(1),
+.password-strength[data-level="fair"] .password-strength__track i:nth-child(1),
+.password-strength[data-level="strong"] .password-strength__track i:nth-child(1),
+.password-strength[data-level="very-strong"] .password-strength__track i:nth-child(1) {
+    box-shadow: 0 0 8px rgba(239, 123, 130, .18);
 }
-.password-strength[data-level="fair"] .password-strength__meta strong { color: #dc704d; }
-.password-strength[data-level="fair"] .password-strength__track i:nth-child(-n+2) {
-    background: #ee825d;
-    box-shadow: 0 0 8px rgba(238, 130, 93, .11);
+.password-strength[data-level="weak"] .password-strength__track i:nth-child(1)::after,
+.password-strength[data-level="fair"] .password-strength__track i:nth-child(1)::after,
+.password-strength[data-level="strong"] .password-strength__track i:nth-child(1)::after,
+.password-strength[data-level="very-strong"] .password-strength__track i:nth-child(1)::after {
+    background: linear-gradient(90deg, #ef7b82, #f29a86);
+    opacity: 1;
 }
-.password-strength[data-level="strong"] .password-strength__meta strong { color: #5d9edb; }
-.password-strength[data-level="strong"] .password-strength__track i:nth-child(-n+3) {
-    background: #83bdf0;
-    box-shadow: 0 0 8px rgba(131, 189, 240, .12);
+
+.password-strength[data-level="fair"] .password-strength__track i:nth-child(2),
+.password-strength[data-level="strong"] .password-strength__track i:nth-child(2),
+.password-strength[data-level="very-strong"] .password-strength__track i:nth-child(2) {
+    box-shadow: 0 0 8px rgba(240, 168, 115, .18);
 }
-.password-strength[data-level="very-strong"] .password-strength__meta strong { color: #758fd8; }
-.password-strength[data-level="very-strong"] .password-strength__track i {
-    background: linear-gradient(90deg, #8bc8f5 0%, #9fb9f4 48%, #c3a7e9 100%);
-    box-shadow: 0 0 9px rgba(157, 176, 237, .14);
+.password-strength[data-level="fair"] .password-strength__track i:nth-child(2)::after,
+.password-strength[data-level="strong"] .password-strength__track i:nth-child(2)::after,
+.password-strength[data-level="very-strong"] .password-strength__track i:nth-child(2)::after {
+    background: linear-gradient(90deg, #f0a873, #f3bd82);
+    opacity: 1;
+}
+
+.password-strength[data-level="strong"] .password-strength__track i:nth-child(3),
+.password-strength[data-level="very-strong"] .password-strength__track i:nth-child(3) {
+    box-shadow: 0 0 8px rgba(143, 196, 233, .2);
+}
+.password-strength[data-level="strong"] .password-strength__track i:nth-child(3)::after,
+.password-strength[data-level="very-strong"] .password-strength__track i:nth-child(3)::after {
+    background: linear-gradient(90deg, #8fc4e9, #a9d4ed);
+    opacity: 1;
+}
+
+.password-strength[data-level="very-strong"] .password-strength__track i:nth-child(4) {
+    box-shadow: 0 0 9px rgba(233, 181, 205, .2);
+}
+.password-strength[data-level="very-strong"] .password-strength__track i:nth-child(4)::after {
+    background: linear-gradient(90deg, #e9b5cd, #f1c9da);
+    opacity: 1;
 }
 
 /* 真实触控设备不使用实时背景模糊，避免再次触发 Android Chromium 合成层异常。 */
@@ -4447,7 +4781,7 @@ svg {
     position: relative;
     display: block;
     width: 100%;
-    min-height: 18px;
+    min-height: 30px;
 }
 
 .password-strength-slot .password-strength {
@@ -4541,7 +4875,23 @@ svg {
 }
 
 @media (max-width: 700px), (hover: none) and (pointer: coarse) {
-    .password-strength-slot { min-height: 18px; }
+    .password-strength-slot { min-height: 56px; }
+
+    .password-strength-slot .password-strength {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: 'track' 'message';
+        row-gap: 5px;
+        column-gap: 0;
+    }
+
+    .password-strength__message {
+        justify-content: flex-start;
+        text-align: left;
+    }
+
+    .password-strength__message strong {
+        white-space: normal;
+    }
 
     .transaction-progress-panel {
         width: 100%;
@@ -4565,6 +4915,8 @@ svg {
 
 @media (prefers-reduced-motion: reduce) {
     .password-strength-slot .password-strength,
+    .password-strength__track i,
+    .password-strength__track i::after,
     .password-confirm-status {
         transition: none !important;
     }

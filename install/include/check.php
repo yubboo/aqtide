@@ -133,6 +133,11 @@ function aq_install_checks(string $root): array
         'install/include/check.php',
         'install/include/database.php',
         'install/include/config.php',
+        'install/progress.php',
+        'install/static/install.css',
+        'install/static/install.js',
+        'install/static/install-boot.js',
+        'install/template/page.php',
     ];
     $systemFileRows = aq_install_file_rows($root, $systemFiles, true);
     // ==================== 结束：系统层文件检测 ====================
@@ -156,8 +161,64 @@ function aq_install_checks(string $root): array
         'source/core/template/Compiler.php',
         'source/core/template/Runtime.php',
         'source/i18n/zh-CN/install/lang_install.php',
+        'source/i18n/zh-CN/install/lang_check.php',
+        'source/i18n/zh-CN/install/lang_database.php',
         'source/i18n/zh-TW/install/lang_install.php',
+        'source/i18n/zh-TW/install/lang_check.php',
+        'source/i18n/zh-TW/install/lang_database.php',
         'source/i18n/en-US/install/lang_install.php',
+        'source/i18n/en-US/install/lang_check.php',
+        'source/i18n/en-US/install/lang_database.php',
+        'source/core/Asset.php',
+        'source/core/Filesystem.php',
+        'source/core/FunctionLoader.php',
+        'source/core/Lifecycle.php',
+        'source/core/Logger.php',
+        'source/core/auth/Auth.php',
+        'source/core/auth/Guard.php',
+        'source/core/cache/Cache.php',
+        'source/core/cache/FileCache.php',
+        'source/core/cache/RedisCache.php',
+        'source/core/data/Connector.php',
+        'source/core/data/ConnectorRegistry.php',
+        'source/core/data/Subscription.php',
+        'source/core/database/Adapter.php',
+        'source/core/database/Connection.php',
+        'source/core/database/migrations/0.1.0.php',
+        'source/core/database/migrations/0.1.12.php',
+        'source/core/database/Query.php',
+        'source/core/database/Schema.php',
+        'source/core/database/Transfer.php',
+        'source/core/extension/ExtensionManager.php',
+        'source/core/extension/Module.php',
+        'source/core/extension/ModuleManager.php',
+        'source/core/extension/PackageInstaller.php',
+        'source/core/extension/PluginManager.php',
+        'source/core/extension/StoreClient.php',
+        'source/core/extension/ThemeManager.php',
+        'source/core/http/Kernel.php',
+        'source/core/http/Middleware.php',
+        'source/core/identity/Identity.php',
+        'source/core/queue/Queue.php',
+        'source/core/queue/Worker.php',
+        'source/core/routing/Route.php',
+        'source/core/routing/RouteCollection.php',
+        'source/core/security/Encrypt.php',
+        'source/core/security/RateLimiter.php',
+        'source/core/security/Validator.php',
+        'source/core/session/Session.php',
+        'source/core/session/SessionManager.php',
+        'source/core/template/Cache.php',
+        'source/core/template/Dependency.php',
+        'source/core/template/Loader.php',
+        'source/core/template/SafeHtml.php',
+        'source/core/unit/AreaManager.php',
+        'source/core/unit/PresetManager.php',
+        'source/core/unit/UnitRegistry.php',
+        'source/core/update/Integrity.php',
+        'source/core/update/Package.php',
+        'source/core/update/Updater.php',
+        'source/core/update/Version.php',
     ];
     $coreFileRows = aq_install_file_rows($root, $coreFiles, true);
     // ==================== 结束：核心程序文件检测 ====================
@@ -179,6 +240,20 @@ function aq_install_checks(string $root): array
         'modules/search/Module.php',
         'modules/search/schema.php',
         'extensions/themes/default/manifest.json',
+        'modules/user/routes.php',
+        'modules/user/src/UserService.php',
+        'modules/blog/routes.php',
+        'modules/blog/src/BlogService.php',
+        'modules/forum/routes.php',
+        'modules/forum/src/ForumService.php',
+        'modules/ai/routes.php',
+        'modules/ai/src/AiService.php',
+        'modules/media/routes.php',
+        'modules/media/src/MediaService.php',
+        'modules/notification/routes.php',
+        'modules/notification/src/NotificationService.php',
+        'modules/search/routes.php',
+        'modules/search/src/SearchService.php',
     ];
     $moduleFileRows = aq_install_file_rows($root, $moduleFiles, true);
     // ==================== 结束：官方模块文件检测 ====================
@@ -215,6 +290,27 @@ function aq_install_checks(string $root): array
         );
     }
     // ==================== 结束：目录权限检测 ====================
+
+    // ==================== 开始：公共前端资源检测 ====================
+    $frontendFiles = [
+        'public/static/css/common.css',
+        'public/static/css/admin.css',
+        'public/static/css/blog.css',
+        'public/static/css/forum.css',
+        'public/static/css/ai.css',
+        'public/static/css/editor.css',
+        'public/static/js/common.js',
+        'public/static/js/admin.js',
+        'public/static/js/blog.js',
+        'public/static/js/forum.js',
+        'public/static/js/forum-post.js',
+        'public/static/js/ai.js',
+        'public/static/js/editor.js',
+        'public/static/js/ajax.js',
+        'public/static/js/upload.js',
+    ];
+    $frontendFileRows = aq_install_file_rows($root, $frontendFiles, true);
+    // ==================== 结束：公共前端资源检测 ====================
 
     // ==================== 开始：安装安全边界检测 ====================
     $configExists = is_file($root . '/aq-config.php');
@@ -299,12 +395,44 @@ function aq_install_checks(string $root): array
             'description' => 'Installer 创建站点配置与运行目录所需权限。',
             'rows' => $permissionRows,
         ],
+        'frontend_files' => [
+            'title' => '前端资源',
+            'description' => '站点公共 CSS、JavaScript 与交互资源。',
+            'rows' => $frontendFileRows,
+        ],
         'security' => [
             'title' => '安装安全',
             'description' => '确认站点未安装，并保持 public 与私有目录边界。',
             'rows' => $securityRows,
         ],
     ];
+}
+
+/**
+ * 读取当前 Installer 会话中的环境检测结果；仅在首次进入或明确要求重新检测时执行 IO 检测。
+ *
+ * @return array<string, array{title:string,description:string,rows:list<array<string,mixed>>}>
+ */
+function aq_install_checks_cached(string $root, bool $force = false): array
+{
+    aq_install_session_start();
+
+    $cache = $_SESSION['_aq_install_checks_cache'] ?? null;
+    if (!$force
+        && is_array($cache)
+        && (string) ($cache['root'] ?? '') === $root
+        && is_array($cache['checks'] ?? null)) {
+        return $cache['checks'];
+    }
+
+    $checks = aq_install_checks($root);
+    $_SESSION['_aq_install_checks_cache'] = [
+        'root' => $root,
+        'checks' => $checks,
+        'checked_at' => microtime(true),
+    ];
+
+    return $checks;
 }
 
 /**

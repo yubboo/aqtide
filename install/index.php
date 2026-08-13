@@ -54,6 +54,20 @@ if (!in_array($locale, ['zh-CN', 'zh-TW', 'en-US'], true)) {
     $locale = 'zh-CN';
 }
 
+// ==================== 开始：Installer 语言变量直载 ====================
+// 参考 Discuz Installer：语言文件本身直接定义 $clang / $checklang / $dblang。
+// 这里在入口作用域一次 require，后续业务与模板直接使用变量，不再经过二次语言加载器。
+$installLanguageDirectory = $root . '/source/i18n/' . $locale . '/install';
+require $installLanguageDirectory . '/lang_install.php';
+require $installLanguageDirectory . '/lang_check.php';
+require $installLanguageDirectory . '/lang_database.php';
+
+if (!isset($clang, $checklang, $dblang) || !is_array($clang) || !is_array($checklang) || !is_array($dblang)) {
+    throw new RuntimeException('Installer language package invalid.');
+}
+unset($installLanguageDirectory);
+// ==================== 结束：Installer 语言变量直载 ====================
+
 $installed = false;
 $step = max(1, min(7, (int) ($_GET['step'] ?? $_POST['step'] ?? 1)));
 
@@ -63,10 +77,13 @@ if ($step === 2) {
 
 $error = null;
 $success = null;
-$checks = aq_install_checks($root);
+$checkRefreshRequested = $step === 3 && (string) ($_GET['check_refresh'] ?? '') === '1';
+$checkStartedAt = microtime(true);
+$checks = aq_install_checks_cached($root, $checkRefreshRequested);
+$checkElapsedMs = max(1, (int) round((microtime(true) - $checkStartedAt) * 1000));
 $checkSummary = aq_install_check_summary($checks);
 $version = aq_install_version($root);
-$steps = aq_install_steps($root, $locale);
+$steps = aq_install_steps($clang);
 $token = aq_install_csrf_token();
 $licenseElapsed = aq_install_license_elapsed();
 $licenseReady = aq_install_license_ready();
@@ -111,25 +128,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string) ($_POST['action'] ?? '') =
         $detected = ($installation['detected'] ?? false) === true;
         $installedVersion = (string) ($installation['version'] ?? '');
         $canRecover = $detected && $installedVersion !== '' && version_compare($installedVersion, $version, '<=');
+        $partialCanReset = ($installation['partial_can_reset'] ?? false) === true;
 
         if ($existingCount === 0) {
-            $message = aq_install_text($root, $locale, 'database', 'probe.empty');
+            $message = $dblang['probe_empty'];
         } elseif ($detected) {
             $message = $canRecover
                 ? sprintf(
-                    aq_install_text($root, $locale, 'database', 'probe.aqtide_detected'),
+                    $dblang['probe_aqtide_detected'],
                     $installedVersion,
                     $existingCount
                 )
                 : sprintf(
-                    aq_install_text($root, $locale, 'database', 'probe.aqtide_newer'),
+                    $dblang['probe_aqtide_newer'],
                     $installedVersion,
                     $version,
                     $existingCount
                 );
+        } elseif ($partialCanReset) {
+            $message = $dblang['probe_partial'];
         } else {
             $message = sprintf(
-                aq_install_text($root, $locale, 'database', 'probe.prefix_conflict'),
+                $dblang['probe_prefix_conflict'],
                 $existingCount
             );
         }
@@ -147,6 +167,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string) ($_POST['action'] ?? '') =
                 'existingCount' => $existingCount,
                 'installation' => [
                     'detected' => $detected,
+                    'partial' => ($installation['partial'] ?? false) === true,
+                    'partialCanReset' => $partialCanReset,
                     'version' => $installedVersion,
                     'siteName' => (string) ($installation['site_name'] ?? ''),
                     'canRecover' => $canRecover,
@@ -162,7 +184,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string) ($_POST['action'] ?? '') =
         $fields = is_array($context['fields'] ?? null) ? $context['fields'] : [];
         $message = $code === 'generic'
             ? $exception->getMessage()
-            : aq_install_text($root, $locale, 'database', 'connection_errors.' . $code);
+            : $dblang['connection_errors_' . $code] ?? $exception->getMessage();
         $fieldErrors = [];
         foreach ($fields as $field) {
             if (is_string($field) && $field !== '') {
@@ -191,6 +213,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $action = (string) ($_POST['action'] ?? '');
 
+        if ($action === 'save_database_draft') {
+            aq_install_rate_limit('database_draft', 30, 120);
+            if (!aq_install_license_accepted() || !aq_install_checks_passed($checks)) {
+                throw new RuntimeException('Installer prerequisites are not ready.');
+                /*
+                throw new RuntimeException('璇稿厛瀹屽畾璁稿彲涓庣幆澧冩娴嬶紒');
+                */
+            }
+            $driver = strtolower(trim((string) ($_POST['db_driver'] ?? '')));
+            $support = aq_install_database_support();
+            if (!in_array($driver, ['mysql', 'mariadb', 'pgsql'], true) || ($support[$driver] ?? false) !== true) {
+                throw new RuntimeException('Please select a valid primary database.');
+                /*
+                throw new RuntimeException('璇峰厛閫夋嫨鏈夋晥鐨勪富鏁版嵁搴撱€?);
+                */
+            }
+            aq_install_remember_database_draft($_POST);
+            aq_install_json(['ok' => true]);
+        }
+
+        if ($action === 'clear_database_draft') {
+            aq_install_rate_limit('database_draft_clear', 30, 120);
+            aq_install_clear_database_draft();
+            aq_install_json(['ok' => true]);
+        }
+
         if ($action === 'reject_license') {
             aq_install_rate_limit('license_action', 20, 60);
             aq_install_reject_license();
@@ -200,7 +248,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'accept_license') {
             aq_install_rate_limit('license_action', 20, 60);
-            aq_install_accept_license($_POST['agreement_confirm'] ?? null);
+            aq_install_accept_license(
+                $_POST['agreement_confirm'] ?? null,
+                $clang['license_error_reading'],
+                $clang['license_error_confirm']
+            );
             header('Location: ' . aq_install_url(3, $locale), true, 303);
             exit;
         }
@@ -216,6 +268,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mode = strtolower(trim((string) ($_POST['install_mode'] ?? 'fresh')));
             $installation = is_array($probe['installation'] ?? null) ? $probe['installation'] : [];
             $detected = ($installation['detected'] ?? false) === true;
+            $partialCanReset = ($installation['partial_can_reset'] ?? false) === true;
 
             if ($mode === 'fresh') {
                 if ($probe['existing_tables'] !== []) {
@@ -243,7 +296,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($mode === 'reinstall') {
-                if (!$detected) {
+                if (!$detected && !$partialCanReset) {
                     throw new RuntimeException('当前同前缀数据未识别为 AqTide 安装，拒绝执行重新安装清空。');
                 }
                 if (!is_string($_POST['reinstall_confirm'] ?? null) || !hash_equals('1', (string) $_POST['reinstall_confirm'])) {
@@ -319,7 +372,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ? null
                     : aq_install_site_payload(aq_install_site_session_source());
 
-                $startMessage = aq_install_text($root, $locale, 'database', 'install_stage.steps.start');
+                $startMessage = $dblang['install_stage_steps_start'];
                 $activitySequence = 1;
                 $activity = [[
                     'sequence' => $activitySequence,
@@ -423,14 +476,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 };
 
                 $executionLock = aq_install_acquire_execution_lock($root);
-                $emit(5, aq_install_text($root, $locale, 'database', 'install_stage.steps.lock'));
+                $emit(5, $dblang['install_stage_steps_lock']);
 
                 aq_install_assert_installable($root);
-                $emit(10, aq_install_text($root, $locale, 'database', 'install_stage.steps.security'));
-                $emit(15, aq_install_text($root, $locale, 'database', 'install_stage.steps.payload'));
+                $emit(10, $dblang['install_stage_steps_security']);
+                $emit(15, $dblang['install_stage_steps_payload']);
 
                 // 正式写入前最后一次真实复验目标数据源，不能信任前面步骤的旧结果。
-                $emit(20, aq_install_text($root, $locale, 'database', 'install_stage.steps.probe'));
+                $emit(20, $dblang['install_stage_steps_probe']);
                 $probe = aq_install_database_probe($database);
                 $existingNow = is_array($probe['installation'] ?? null) ? $probe['installation'] : [];
 
@@ -439,16 +492,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         throw new RuntimeException('正式安装前检测到同前缀数据表，Installer 已停止，未执行覆盖。');
                     }
                 } else {
-                    if (($existingNow['detected'] ?? false) !== true) {
+                    $existingNowCanReset = $databaseMode === 'reinstall'
+                        && ($existingNow['partial_can_reset'] ?? false) === true;
+                    if (($existingNow['detected'] ?? false) !== true && !$existingNowCanReset) {
                         throw new RuntimeException('正式事务前未能重新识别既有 AqTide 数据，操作已停止。');
                     }
-                    $expectedId = (string) ($existingSession['installation_id'] ?? '');
-                    $actualId = (string) ($existingNow['installation_id'] ?? '');
-                    if ($expectedId === '' || $actualId === '' || !hash_equals($expectedId, $actualId)) {
-                        throw new RuntimeException('既有站点 installation_id 在确认后发生变化，Installer 已停止。');
+                    // 部分安装没有有效 installation_id；用户已明确选择重新安装时，
+                    // 允许进入清理流程。完整既有站点仍必须通过身份一致性复核。
+                    if (!$existingNowCanReset) {
+                        $expectedId = (string) ($existingSession['installation_id'] ?? '');
+                        $actualId = (string) ($existingNow['installation_id'] ?? '');
+                        if ($expectedId === '' || $actualId === '' || !hash_equals($expectedId, $actualId)) {
+                            throw new RuntimeException('既有站点 installation_id 在确认后发生变化，Installer 已停止。');
+                        }
                     }
                 }
-                $emit(28, aq_install_text($root, $locale, 'database', 'install_stage.steps.database_ready'));
+                $emit(28, $dblang['install_stage_steps_database_ready']);
 
                 $installationId = $databaseMode === 'recover'
                     ? (string) ($existingNow['installation_id'] ?? '')
@@ -464,28 +523,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $tempConfig = aq_install_prepare_config($root, $database, $targetSiteUrl, $targetLocale, $installationId);
                 $tempLock = aq_install_prepare_lock($root, $version, $installationId);
-                $emit(35, aq_install_text($root, $locale, 'database', 'install_stage.steps.prepare'));
+                $emit(35, $dblang['install_stage_steps_prepare']);
 
-                $databaseProgress = static function (string $stage, array $meta) use ($emit, $root, $locale): void {
+                $databaseProgress = static function (string $stage, array $meta) use ($emit, $dblang): void {
                     if ($stage === 'database_connected') {
-                        $emit(42, aq_install_text($root, $locale, 'database', 'install_stage.steps.connect'), 'running', ['kind' => 'database']);
+                        $emit(42, $dblang['install_stage_steps_connect'], 'running', ['kind' => 'database']);
                         return;
                     }
                     if ($stage === 'redis_verified') {
-                        $emit(46, aq_install_text($root, $locale, 'database', 'install_stage.steps.redis'), 'running', ['kind' => 'redis']);
+                        $emit(46, $dblang['install_stage_steps_redis'], 'running', ['kind' => 'redis']);
                         return;
                     }
                     if ($stage === 'database_empty') {
-                        $emit(50, aq_install_text($root, $locale, 'database', 'install_stage.steps.empty'), 'running', ['kind' => 'database']);
+                        $emit(50, $dblang['install_stage_steps_empty'], 'running', ['kind' => 'database']);
                         return;
                     }
                     if ($stage === 'existing_verified') {
                         $detail = sprintf(
-                            aq_install_text($root, $locale, 'database', 'install_stage.steps.existing_verified_detail'),
+                            $dblang['install_stage_steps_existing_verified_detail'],
                             (string) ($meta['version'] ?? ''),
                             (int) ($meta['table_count'] ?? 0)
                         );
-                        $emit(50, aq_install_text($root, $locale, 'database', 'install_stage.steps.existing_verified'), 'running', [
+                        $emit(50, $dblang['install_stage_steps_existing_verified'], 'running', [
                             'kind' => 'recover',
                             'detail' => $detail,
                         ]);
@@ -500,7 +559,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $percent = 50 + (int) floor(30 * ($migrationFraction / $migrationTotal));
                         $table = (string) ($meta['table'] ?? '');
                         $message = sprintf(
-                            aq_install_text($root, $locale, 'database', 'install_stage.steps.table_created'),
+                            $dblang['install_stage_steps_table_created'],
                             $table
                         );
                         $emit($percent, $message, 'running', [
@@ -515,7 +574,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $current = max(1, (int) ($meta['current'] ?? 1));
                         $total = max($current, (int) ($meta['total'] ?? $current));
                         $percent = 50 + (int) floor(30 * ($current / $total));
-                        $message = aq_install_text($root, $locale, 'database', 'install_stage.steps.migration')
+                        $message = $dblang['install_stage_steps_migration']
                             . ' ' . $current . '/' . $total;
                         $emit($percent, $message, 'running', [
                             'kind' => 'migration',
@@ -524,23 +583,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         return;
                     }
                     if ($stage === 'settings_started') {
-                        $emit(81, aq_install_text($root, $locale, 'database', 'install_stage.steps.settings'), 'running', ['kind' => 'settings']);
+                        $emit(81, $dblang['install_stage_steps_settings'], 'running', ['kind' => 'settings']);
                         return;
                     }
                     if ($stage === 'settings_written') {
-                        $emit(85, aq_install_text($root, $locale, 'database', 'install_stage.steps.settings_done'), 'running', ['kind' => 'settings']);
+                        $emit(85, $dblang['install_stage_steps_settings_done'], 'running', ['kind' => 'settings']);
                         return;
                     }
                     if ($stage === 'administrator_written') {
-                        $emit(89, aq_install_text($root, $locale, 'database', 'install_stage.steps.admin'), 'running', ['kind' => 'admin']);
+                        $emit(89, $dblang['install_stage_steps_admin'], 'running', ['kind' => 'admin']);
                         return;
                     }
                     if ($stage === 'database_initialized') {
-                        $emit(91, aq_install_text($root, $locale, 'database', 'install_stage.steps.database_done'), 'running', ['kind' => 'database']);
+                        $emit(91, $dblang['install_stage_steps_database_done'], 'running', ['kind' => 'database']);
                         return;
                     }
                     if ($stage === 'database_recovered') {
-                        $emit(91, aq_install_text($root, $locale, 'database', 'install_stage.steps.recover_done'), 'running', ['kind' => 'recover']);
+                        $emit(91, $dblang['install_stage_steps_recover_done'], 'running', ['kind' => 'recover']);
                     }
                 };
 
@@ -550,7 +609,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($databaseMode === 'reinstall') {
                         $removedTables = aq_install_database_reset_existing($database);
                         $emit(40, sprintf(
-                            aq_install_text($root, $locale, 'database', 'install_stage.steps.reinstall_cleared'),
+                            $dblang['install_stage_steps_reinstall_cleared'],
                             count($removedTables)
                         ), 'running', [
                             'kind' => 'reinstall',
@@ -575,10 +634,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 aq_install_commit_lock($root, $tempLock);
                 $lockCommitted = true;
-                $emit(95, aq_install_text($root, $locale, 'database', 'install_stage.steps.install_lock'));
+                $emit(95, $dblang['install_stage_steps_install_lock']);
 
                 aq_install_commit_config($root, $tempConfig);
-                $emit(98, aq_install_text($root, $locale, 'database', 'install_stage.steps.config'));
+                $emit(98, $dblang['install_stage_steps_config']);
 
                 // Session 锁早已释放，此时响应头尚未发送，可以安全恢复当前 Session 并擦除敏感配置。
                 aq_install_mark_completed($installationId, $transactionToken);
@@ -589,7 +648,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $activity[] = [
                     'sequence' => $activitySequence,
                     'percent' => 100,
-                    'message' => aq_install_text($root, $locale, 'database', 'install_stage.steps.complete'),
+                    'message' => $dblang['install_stage_steps_complete'],
                     'kind' => 'complete',
                     'status' => 'success',
                 ];
@@ -601,7 +660,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'ok' => true,
                     'percent' => 100,
                     'stage' => 'complete',
-                    'message' => aq_install_text($root, $locale, 'database', 'install_stage.steps.complete'),
+                    'message' => $dblang['install_stage_steps_complete'],
                     'tasks' => $activity,
                     'home' => '/',
                     'admin' => '/admin',
@@ -614,7 +673,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 aq_install_json([
                     'ok' => true,
                     'percent' => 100,
-                    'message' => aq_install_text($root, $locale, 'database', 'install_stage.steps.complete'),
+                    'message' => $dblang['install_stage_steps_complete'],
                     'tasks' => $activity,
                     'home' => '/',
                     'admin' => '/admin',
@@ -632,18 +691,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 aq_install_release_execution_lock($executionLock);
+                $publicMessage = $exception instanceof RuntimeException
+                    ? $exception->getMessage()
+                    : '安装事务遇到服务器错误，已停止写入。请查看服务器 PHP 错误日志。';
                 if ($transactionToken !== '' && strlen($transactionToken) === 48 && ctype_xdigit($transactionToken)) {
                     aq_install_progress_write_safe($root, $transactionToken, [
                         'type' => 'error',
                         'ok' => false,
                         'percent' => max(1, $lastPercent),
                         'stage' => 'error',
-                        'message' => $exception->getMessage(),
+                        'message' => $publicMessage,
                         'tasks' => isset($activity) && is_array($activity) ? $activity : [],
                     ]);
                 }
                 $transactionFinished = true;
-                aq_install_json(['ok' => false, 'message' => $exception->getMessage()], 422);
+                aq_install_json(['ok' => false, 'message' => $publicMessage], 422);
             }
         }
     } catch (Throwable $exception) {
@@ -651,6 +713,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = (string) ($_POST['action'] ?? '');
         $step = match ($action) {
             'save_database' => 4,
+            'save_database_draft', 'clear_database_draft' => 4,
             'save_site' => 5,
             'confirm_install' => 6,
             'install' => 7,

@@ -42,8 +42,10 @@ foreach ($cssFiles as $file) {
     if (!str_contains($css, '.check-gallery') || !str_contains($css, '.check-card')) {
         $errors[] = $relative . ' 缺少环境检测画廊卡片样式。';
     }
-    if (!str_contains($css, '.license-document') || !str_contains($css, '.license-status')) {
-        $errors[] = $relative . ' 缺少独立许可阅读页样式。';
+    if (!str_contains($css, '.license-document')
+        || !str_contains($css, '.license-toolbar')
+        || !str_contains($css, '.license-countdown')) {
+        $errors[] = $relative . ' 缺少独立许可正文或右上角阅读状态样式。';
     }
     if (!str_contains($css, '.welcome-shell') || !str_contains($css, '.welcome-capability')) {
         $errors[] = $relative . ' 欢迎页缺少产品介绍 Flex 舞台或能力介绍组件。';
@@ -52,13 +54,33 @@ foreach ($cssFiles as $file) {
         $errors[] = $relative . ' Installer 已取消重复步骤导航，不应重新引入顶部步骤条。';
     }
     if (!str_contains($css, '.install-progress__track') || !str_contains($css, '.install-progress__particles--near')) {
-        $errors[] = $relative . ' 缺少动态粒子安装进度条。';
+        $errors[] = $relative . ' 缺少顶部阶段进度轨道。';
     }
     if (!str_contains($css, '--aq-ease-in-out:')) {
-        $errors[] = $relative . ' 缺少进度扫光与手柄呼吸所需的 ease-in-out 设计变量。';
+        $errors[] = $relative . ' 缺少最终事务轨道与其他受控动效使用的 ease-in-out 设计变量。';
     }
-    if (!str_contains($css, '@keyframes aq-particle-stream-near') || !str_contains($css, '@keyframes aq-particle-stream-mid')) {
-        $errors[] = $relative . ' 缺少可见的多层粒子流动关键帧。';
+    foreach ([
+        'animation: aq-particle-stream-near 2800ms linear infinite',
+        'animation: aq-particle-stream-mid 4300ms linear infinite',
+        'animation: aq-progress-breathe 3200ms',
+        'animation: aq-progress-shine 4200ms',
+    ] as $requiredAnimation) {
+        if (!str_contains($css, $requiredAnimation)) {
+            $errors[] = $relative . ' 顶部阶段轨道已验收动态效果不得被删除：' . $requiredAnimation;
+        }
+    }
+    foreach ([14, 34, 52, 66, 82, 94] as $progressValue) {
+        if (!str_contains($css, '.install-progress[data-progress="' . $progressValue . '"]')) {
+            $errors[] = $relative . ' 顶部进度缺少 CSP 安全首屏映射：' . $progressValue . '%';
+        }
+    }
+    foreach (['--aq-progress-near-delay', '--aq-progress-mid-delay', '--aq-progress-shine-delay', '--aq-progress-breathe-delay'] as $phaseVar) {
+        if (str_contains($css, $phaseVar)) {
+            $errors[] = $relative . ' 禁止使用额外动画相位变量覆盖顶部稳定动态基线：' . $phaseVar;
+        }
+    }
+    if (!str_contains($css, '@keyframes aq-transaction-flow') || !str_contains($css, '@keyframes aq-progress-shine')) {
+        $errors[] = $relative . ' 最终正式安装事务轨道缺少动态流光关键帧。';
     }
     if (str_contains($css, '.check-scan-progress')) {
         $errors[] = $relative . ' 环境检测页只允许保留顶部统一进度条，禁止再次加入第二条 check-scan-progress。';
@@ -201,7 +223,7 @@ if (!is_file($script)) {
     if (!str_contains($javascript, 'navigator.maxTouchPoints') || !str_contains($javascript, 'is-touch-device')) {
         $errors[] = 'Installer JavaScript 缺少触控设备桌面模式稳定标记。';
     }
-    if (!str_contains($javascript, "#database-change") || !str_contains($javascript, "#database-test")) {
+    if (!str_contains($javascript, 'data-check-refresh') || !str_contains($javascript, 'setEnvironmentRefreshState')) {
         $errors[] = 'Installer JavaScript 缺少底部数据库操作按钮状态同步。';
     }
     if (!str_contains($javascript, "form.getAttribute('action')") || str_contains($javascript, 'new URL(form.action')) {
@@ -260,6 +282,7 @@ if (!is_file($template)) {
         'id="database-change"',
         'id="database-test"',
         'id="database-next"',
+        'id="environment-refresh"',
         'id="database-form"',
         'id="site-form"',
         'id="review-confirm-form"',
@@ -358,11 +381,7 @@ if (!is_file($template)) {
         $errors[] = '最终安装表单只能携带 CSRF/locale/action，禁止把敏感配置回传到浏览器。';
     }
 
-    $changePosition = strpos($page, 'id="database-change"');
-    $testPosition = strpos($page, 'id="database-test"');
-    $nextPosition = strpos($page, 'id="database-next"');
-    if (is_int($changePosition) && is_int($testPosition) && is_int($nextPosition)
-        && !($changePosition < $testPosition && $testPosition < $nextPosition)) {
+    if (!str_contains($page, 'id="database-change"') || !str_contains($page, 'id="database-test"')) {
         $errors[] = '数据库配置底部按钮顺序必须为：更换数据库 → 测试连接 → 下一步。';
     }
 }

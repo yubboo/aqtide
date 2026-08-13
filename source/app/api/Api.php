@@ -16,7 +16,7 @@ final class Api
         $app->router()->get('/api/v1/status', static function () use ($app): Response {
             return Response::json([
                 'product' => 'AqTide',
-                'version' => (string) $app->config()->get('app.version', '0.1.39'),
+                'version' => (string) $app->config()->get('app.version', '0.1.45'),
                 'status' => 'ok',
             ]);
         }, 'api.status');

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.39 Installer 管理员表单与密码体验回归测试。
+ * AqTide 0.1.45 Installer 管理员表单与密码体验回归测试。
  */
 
 $root = dirname(__DIR__);
@@ -55,13 +55,15 @@ if (!str_contains($js, 'function updatePasswordStrength(input)')
 }
 if (!str_contains($css, '.password-strength__track')
     || !str_contains($css, '.password-strength-slot')
-    || !str_contains($css, 'min-height: 18px')
+    || !str_contains($css, 'min-height: 30px')
     || !str_contains($css, '.password-strength-slot .password-strength.is-visible')
-    || !str_contains($css, '#e36268')
-    || !str_contains($css, '#ee825d')
-    || !str_contains($css, '#83bdf0')
-    || !str_contains($css, '#c3a7e9')) {
-    $errors[] = '管理员密码强度必须保持单行紧凑显隐，并保留“红→橙红→浅蓝→粉蓝”四档反馈。';
+    || !str_contains($css, '#ef7b82')
+    || !str_contains($css, '#f0a873')
+    || !str_contains($css, '#8fc4e9')
+    || !str_contains($css, '#e9b5cd')
+    || !str_contains($template, 'data-password-strength-icon')
+    || !str_contains($js, "track.setAttribute('aria-valuenow'")) {
+    $errors[] = '管理员密码强度必须保留红→橙→浅蓝→浅粉四档反馈，并显示动态图标与提示文字。';
 }
 if (!str_contains($template, 'data-password-toggle')
     || !str_contains($template, 'class="password-visibility-toggle"')
@@ -76,7 +78,7 @@ if (str_contains($template, 'data-toggle-password')
     || str_contains($js, 'showPassword')
     || str_contains($js, 'hidePassword')
     || str_contains($css, '.input-action')) {
-    $errors[] = '旧版文字式密码显隐逻辑不得重新进入 Installer；只能保留 0.1.39 的 data-password-toggle 常驻图标实现。';
+    $errors[] = '旧版文字式密码显隐逻辑不得重新进入 Installer；只能保留统一的 data-password-toggle 常驻图标实现。';
 }
 // ==================== 结束：管理员密码 ====================
 

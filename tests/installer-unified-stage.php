@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.39 Installer 统一桌面可视舞台回归测试。
+ * AqTide 0.1.45 Installer 统一桌面可视舞台回归测试。
  */
 
 $root = dirname(__DIR__);

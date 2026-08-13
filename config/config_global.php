@@ -12,7 +12,7 @@ return [
     // ==================== 开始：应用配置 ====================
     'app' => [
         'name' => 'AqTide',
-        'version' => '0.1.39',
+        'version' => '0.1.45',
         'environment' => 'production',
         'debug' => false,
         'locale' => 'zh-CN',

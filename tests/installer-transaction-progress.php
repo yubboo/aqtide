@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.39 正式安装真实进度与平滑补间回归检查。
+ * AqTide 0.1.45 正式安装真实进度与平滑补间回归检查。
  */
 
 $root = dirname(__DIR__);
@@ -54,6 +54,12 @@ if (!str_contains($index, 'register_shutdown_function') || !str_contains($index,
     $errors[] = '正式安装缺少致命错误进度兜底，可能再次永久卡住。';
 }
 
+if (!str_contains($index, 'static function (string $stage, array $meta) use ($emit, $dblang)')
+    || !str_contains($index, '$publicMessage = $exception instanceof RuntimeException')
+    || !str_contains($index, "'message' => \$publicMessage")) {
+    $errors[] = '正式安装事务缺少数据库进度回调语言包捕获或安全错误提示，可能再次在 40% 停止并泄露 PHP 内部路径。';
+}
+
 if (!str_contains($database, '?callable $progress = null')
     || !str_contains($database, "\$progress('migration'")
     || !str_contains($migration, '?callable $progress = null')) {
@@ -63,7 +69,7 @@ if (!str_contains($database, "\$progress('table_created'")
     || !str_contains($migration, '?callable $tableProgress = null')
     || !str_contains($migration, '$tablesAfter = $adapter->tables($pdo, $prefix)')
     || !str_contains($migration, '$newTables = array_values(array_diff($tablesAfter, $tablesBefore))')) {
-    $errors[] = '0.1.39 单表事件必须在 SQL 成功后通过数据库元数据差异确认真实新表，禁止按声明假报成功。';
+    $errors[] = '单表事件必须在 SQL 成功后通过数据库元数据差异确认真实新表，禁止按声明假报成功。';
 }
 if (!str_contains($index, "if (\$stage === 'table_created')")
     || !str_contains($index, "'kind' => 'table'")
@@ -71,7 +77,7 @@ if (!str_contains($index, "if (\$stage === 'table_created')")
     $errors[] = '正式安装没有把真实单表成功转成有序服务器任务。';
 }
 
-foreach (['fetchInstallProgress', 'X-AqTide-Install-Transaction', 'setTransactionProgress', 'applyPolledInstallState', 'requestAnimationFrame', 'speedPerSecond', 'transactionTarget', 'transactionTaskQueue', 'drainTransactionTaskQueue', 'showTransactionTableBadge', '600', '300000'] as $needle) {
+foreach (['fetchInstallProgress', 'X-AqTide-Install-Transaction', 'setTransactionProgress', 'applyPolledInstallState', 'applyInstallProgress(topProgress, 100, completionMessage, true)', 'requestAnimationFrame', 'speedPerSecond', 'transactionTarget', 'transactionTaskQueue', 'drainTransactionTaskQueue', 'showTransactionTableBadge', '600', '300000'] as $needle) {
     if (!str_contains($js, $needle)) {
         $errors[] = '浏览器缺少独立轮询进度或超时保护：' . $needle;
     }
