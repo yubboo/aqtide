@@ -16,14 +16,14 @@ function aq_install_version(string $root): string
     // ==================== 开始：版本读取 ====================
     $path = $root . '/config/config_global.php';
     if (!is_file($path)) {
-        return '0.1.45';
+        return '0.1.52';
     }
 
     $config = require $path;
 
     return is_array($config)
-        ? (string) ($config['app']['version'] ?? '0.1.45')
-        : '0.1.45';
+        ? (string) ($config['app']['version'] ?? '0.1.52')
+        : '0.1.52';
     // ==================== 结束：版本读取 ====================
 }
 

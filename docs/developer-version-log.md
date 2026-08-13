@@ -1,3 +1,28 @@
+## 0.1.52 — Vue Admin 骨架与 Settings Platform
+
+- Vue Admin 使用单一 SPA 壳，前端从服务器注入的 `data-admin-entry` 与 `data-admin-api-base` 读取实际入口，不在构建产物中硬编码后台路径。
+- 后台 API 以同源 Cookie Session 为身份凭据；会话恢复、登录、退出、Dashboard 与 Settings 均保留服务端 CSRF、认证和权限校验。
+- 新增受控 Settings Platform，集中维护可写字段、默认值和校验规则，首批对接站点名称、站点地址和默认语言。
+- Vite 的 `publicDir` 显式关闭，防止 `public/static/admin/` 作为输出目录时递归复制 `public/`。
+
+## 0.1.46 — 用户导航与 Vue Admin 入口复用
+
+### 账户菜单与个人中心
+
+- `extensions/themes/default/fragments/navigation.php`：在既有主导航内加入账户头像菜单；未登录状态复用 `admin.login`，登录后提供个人中心、已有 `admin.home` 和安全退出。
+- `extensions/themes/default/views/user/index.php` 与 `public/static/css/common.css`：补齐当前用户资料展示、鼠标悬停/键盘聚焦菜单，以及移动端收敛布局；新增逻辑均有中文注释。
+- `source/core/Application.php`：仅向主题公开经后台会话验证后的最小用户资料，不暴露数据库或 Session 原始内容。
+
+### 后台权限与 Vue 协作
+
+- 沿用 Vue Admin 的单一入口体系：默认 `/aq-admin`、`/aq-admin/settings` 和 `/aq-admin/api/*`；站点可在 `aq-config.php` 使用 `admin.entry` 覆盖为合法单段路径，不增设平行后台入口或重复的会话接口。
+- `modules/user/src/UserService.php` 与 `source/app/admin/AdminAccess.php`：`super_administrator`、`administrator` 同样具备现阶段已冻结的后台能力；服务端 API 仍逐请求授权，前台菜单不承担权限判断。
+
+### 发布与回归
+
+- 产品、默认主题、用户模块、公共资源、Installer fallback 与相关 Smoke 断言统一升级到 `0.1.46`，用于刷新生产模板与静态资源缓存。
+- `tests/admin-auth.php` 增加管理员导航入口和超级管理员授权覆盖；Vue Admin 骨架完成后再执行其完整 SPA 路由回归。
+
 ## 0.1.45 — Installer 语言变量显式化
 
 - 对照 Discuz `source/i18n/*/install/lang_install.php` 与 `install/index.php`：语言文件本身显式定义语言数组变量，入口直接 require。

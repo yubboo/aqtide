@@ -29,7 +29,7 @@ final class Module implements ModuleContract
         return [
             'id' => 'user',
             'name' => 'AqTide User',
-            'version' => '0.1.45',
+            'version' => '0.1.52',
             'requires' => '0.1.0',
             'core' => true,
         ];

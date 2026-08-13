@@ -20,6 +20,9 @@ use AqTide\Core\Database\Database;
  */
 final class UserService
 {
+    /** 可进入后台的角色白名单；禁止仅靠前台菜单控制后台权限。 @var list<string> */
+    private const ADMINISTRATIVE_ROLES = ['super_administrator', 'administrator'];
+
     public function __construct(private readonly Database $database)
     {
     }
@@ -81,10 +84,20 @@ final class UserService
         );
     }
 
+    /**
+     * 判断激活用户是否具备后台访问资格。
+     *
+     * @param array<string, mixed> $user
+     */
+    public function canAccessAdministration(array $user): bool
+    {
+        return ($user['status'] ?? null) === 'active'
+            && in_array($user['role'] ?? null, self::ADMINISTRATIVE_ROLES, true);
+    }
+
     public function isAdministrator(array $user): bool
     {
-        return ($user['role'] ?? null) === 'administrator'
-            && ($user['status'] ?? null) === 'active';
+        return $this->canAccessAdministration($user);
     }
 
     public function countUsers(): int

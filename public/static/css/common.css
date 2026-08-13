@@ -29,7 +29,94 @@ a { color: inherit; text-decoration: none; }
 .aq-header, .aq-footer { background: var(--aq-color-surface); border-bottom: 1px solid var(--aq-border); }
 .aq-header__inner { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .aq-brand { font-weight: 800; font-size: 20px; }
-.aq-nav { display: flex; flex-wrap: wrap; gap: 18px; }
+.aq-nav { display: flex; align-items: center; gap: 20px; }
+.aq-nav__links { display: flex; flex-wrap: wrap; gap: 18px; }
+.aq-nav__links a { transition: color 160ms ease; }
+.aq-nav__links a:hover { color: var(--aq-color-primary); }
+/* ==================== 开始：用户头像与悬停菜单 ==================== */
+.aq-user-menu { position: relative; margin-left: 2px; }
+.aq-user-menu__trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 4px 8px 4px 4px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease;
+}
+.aq-user-menu__trigger:hover,
+.aq-user-menu__trigger:focus-visible { border-color: var(--aq-border); background: #f8fafc; outline: none; }
+.aq-user-menu__trigger--guest { padding-right: 10px; }
+.aq-user-avatar {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    flex: 0 0 32px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #4f8ff7, #2458b4);
+    color: #ffffff;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .25);
+}
+.aq-user-avatar svg { width: 20px; height: 20px; fill: currentColor; }
+.aq-user-avatar svg path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.aq-user-menu__name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aq-user-menu__panel {
+    position: absolute;
+    z-index: 20;
+    top: 100%;
+    right: -8px;
+    width: 224px;
+    padding-top: 10px;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-4px);
+    transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
+}
+.aq-user-menu:hover .aq-user-menu__panel,
+.aq-user-menu:focus-within .aq-user-menu__panel {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+}
+.aq-user-menu__panel-card {
+    overflow: hidden;
+    padding: 8px;
+    border: 1px solid var(--aq-border);
+    border-radius: var(--aq-radius);
+    background: var(--aq-color-surface);
+    box-shadow: var(--aq-shadow);
+}
+.aq-user-menu__identity { display: grid; gap: 1px; padding: 8px 10px 10px; border-bottom: 1px solid var(--aq-border); }
+.aq-user-menu__identity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aq-user-menu__identity span { color: var(--aq-color-muted); font-size: 13px; }
+.aq-user-menu__panel-card > a,
+.aq-user-menu__panel-card form > button {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.aq-user-menu__panel-card > a:hover,
+.aq-user-menu__panel-card > a:focus-visible,
+.aq-user-menu__panel-card form > button:hover,
+.aq-user-menu__panel-card form > button:focus-visible { background: #f1f5f9; color: var(--aq-color-primary); outline: none; }
+.aq-user-menu__panel-card form { margin: 0; }
+/* ==================== 结束：用户头像与悬停菜单 ==================== */
 .aq-footer { margin-top: 48px; padding: 24px 0; border-top: 1px solid var(--aq-border); border-bottom: 0; color: var(--aq-color-muted); }
 .aq-page { padding: 40px 0; }
 .aq-hero { padding: 72px 0 38px; }
@@ -39,9 +126,21 @@ a { color: inherit; text-decoration: none; }
 .aq-card { padding: 24px; background: var(--aq-color-surface); border: 1px solid var(--aq-border); border-radius: var(--aq-radius); box-shadow: var(--aq-shadow); }
 .aq-card h2 { margin-top: 0; }
 .aq-content { background: var(--aq-color-surface); border: 1px solid var(--aq-border); border-radius: var(--aq-radius); padding: 24px; }
+.aq-profile { max-width: 640px; }
+.aq-profile h1 { margin: 4px 0 22px; }
+.aq-profile__details { display: grid; gap: 12px; margin: 0 0 22px; }
+.aq-profile__details div { display: grid; grid-template-columns: 120px 1fr; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--aq-border); }
+.aq-profile__details dt { color: var(--aq-color-muted); }
+.aq-profile__details dd { margin: 0; overflow-wrap: anywhere; }
+.aq-profile__admin-link { display: inline-flex; padding: 8px 14px; border-radius: 8px; background: var(--aq-color-primary); color: #ffffff; font-weight: 700; }
 .aq-error { min-height: 100vh; display: grid; place-content: center; text-align: center; }
 @media (max-width: 760px) {
     .aq-grid { grid-template-columns: 1fr; }
     .aq-header__inner { align-items: flex-start; flex-direction: column; padding: 16px 0; }
+    .aq-nav { width: 100%; justify-content: space-between; }
+    .aq-nav__links { gap: 12px; }
+    .aq-user-menu__name { display: none; }
+    .aq-user-menu__trigger--guest > span:last-child { display: none; }
+    .aq-profile__details div { grid-template-columns: 1fr; gap: 2px; }
 }
 /* ==================== 结束：页面基础 ==================== */

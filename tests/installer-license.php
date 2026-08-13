@@ -191,6 +191,9 @@ try {
     if ($expectedConfirmationError === '' || !str_contains($withoutConfirmation['body'], $expectedConfirmationError)) {
         $errors[] = '服务器没有使用当前 zh-CN Installer 语言包明确拒绝缺少显式协议确认的许可提交。';
     }
+    if (!str_contains($withoutConfirmation['body'], 'class="license-action-alert"') || str_contains($withoutConfirmation['body'], 'notice notice--error')) {
+        $errors[] = '许可确认失败提示应显示在底部操作区右侧，而不是正文上方的通用错误卡片。';
+    }
     // ==================== 结束：缺少显式确认必须拒绝 ====================
 
     // ==================== 开始：显式确认后才允许进入环境检测 ====================

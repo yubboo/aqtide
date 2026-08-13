@@ -6,133 +6,330 @@ namespace AqTide\App\Admin;
 use AqTide\Core\Application;
 use AqTide\Core\Http\Request;
 use AqTide\Core\Http\Response;
+use InvalidArgumentException;
+use Throwable;
 
 /**
- * AqTide 管理后台 Application 外壳。
+ * Vue 后台的服务端入口。
  *
  * 主要职责：
- * - 注册后台登录、退出与控制台入口。
- * - 统一后台认证边界，不让各管理页面重复判断 Session。
- * - 组装安全 View Context，并保持 Admin 与业务 Module 解耦。
+ * - 注册可配置后台入口下的 SPA 壳、认证、会话恢复与业务 API。
+ * - 在服务端执行 CSRF、登录限流和权限校验，前端不保存访问令牌。
+ * - 向 Vue 提供 Dashboard、权限驱动菜单和 Settings Platform 数据。
  *
  * 关联文件：
  * - /source/app/admin/AdminAuth.php
+ * - /source/app/admin/AdminAccess.php
+ * - /source/app/admin/AdminMenu.php
  * - /source/app/admin/Dashboard.php
- * - /extensions/themes/default/views/admin/login.php
- * - /extensions/themes/default/views/admin/index.php
- * - /extensions/themes/default/views/layouts/admin.php
- * - /public/static/css/admin.css
- * - /public/static/js/admin.js
+ * - /source/core/setting/Settings.php
+ * - /source/app/admin/views/app.php
+ * - /admin/src/main.js
  */
 final class Admin
 {
     public static function register(Application $app): void
     {
+        $entryPath = self::entryPath($app);
         $auth = new AdminAuth($app);
+        $access = new AdminAccess();
+        $menu = new AdminMenu($app->i18n(), $access, $entryPath);
         $dashboard = new Dashboard($app);
 
-        // ==================== 开始：后台登录 ====================
-        $app->router()->get('/admin/login', static function () use ($app, $auth): Response {
-            if ($auth->currentAdministrator() !== null) {
-                return self::secure(Response::redirect($app->router()->url('admin.home')));
+        // 登录页、已登录后台和后台子页都由同一个 Vue SPA 壳承载。
+        $app->router()->get($entryPath . '/login', static function () use ($app, $entryPath): Response {
+            return self::spaPage($app, $entryPath);
+        }, 'admin.login');
+        $app->router()->get($entryPath, static function () use ($app, $entryPath): Response {
+            return self::spaPage($app, $entryPath);
+        }, 'admin.home');
+        $app->router()->get($entryPath . '/settings', static function () use ($app, $entryPath): Response {
+            return self::spaPage($app, $entryPath);
+        }, 'admin.settings');
+
+        // 保留原始表单端点，避免已有书签或密码管理器提交后落入 404。
+        $app->router()->post($entryPath . '/login', static function (array $parameters, Request $request) use ($app, $auth): Response {
+            unset($parameters);
+            if (!$app->csrf()->verify(self::stringInput($request->post('_token')))) {
+                return self::secure(Response::redirect($app->router()->url('admin.login'), 303));
             }
 
-            return self::loginPage($app);
-        }, 'admin.login');
+            $result = $auth->attempt(
+                trim(self::stringInput($request->post('login'))),
+                self::stringInput($request->post('password')),
+                $request
+            );
 
-        $app->router()->post('/admin/login', static function (array $parameters, Request $request) use ($app, $auth): Response {
+            return self::secure(Response::redirect(
+                $app->router()->url($result['ok'] ? 'admin.home' : 'admin.login'),
+                303
+            ));
+        });
+
+        $app->router()->post($entryPath . '/logout', static function (array $parameters, Request $request) use ($app, $auth): Response {
             unset($parameters);
+            if ($auth->currentAdministrator() !== null && $app->csrf()->verify(self::stringInput($request->post('_token')))) {
+                $auth->logout();
+            }
 
+            return self::secure(Response::redirect($app->router()->url('admin.login'), 303));
+        }, 'admin.logout');
+
+        // SPA 启动时恢复 Cookie Session；未登录也返回新的 CSRF 值供登录提交使用。
+        $app->router()->get($entryPath . '/api/session', static function () use ($app, $auth, $access, $menu): Response {
+            return self::api(self::sessionPayload($app, $auth, $access, $menu));
+        }, 'admin.api.session');
+
+        $app->router()->post($entryPath . '/api/login', static function (array $parameters, Request $request) use ($app, $auth, $access, $menu): Response {
+            unset($parameters);
             if (!$app->csrf()->verify(self::stringInput($request->post('_token')))) {
-                return self::loginPage(
+                return self::apiError(
                     $app,
-                    self::stringInput($request->post('login')),
+                    'csrf_invalid',
                     $app->i18n()->text('admin.admin.login_csrf'),
                     403
                 );
             }
 
-            $login = trim(self::stringInput($request->post('login')));
-            $password = self::stringInput($request->post('password'));
-            $result = $auth->attempt($login, $password, $request);
-
-            if ($result['ok']) {
-                return self::secure(Response::redirect($app->router()->url('admin.home'), 303));
-            }
-
-            $message = $result['error'] === 'limited'
-                ? $app->i18n()->text('admin.admin.login_limited')
-                : $app->i18n()->text('admin.admin.login_invalid');
-
-            return self::loginPage(
-                $app,
-                $login,
-                $message,
-                $result['error'] === 'limited' ? 429 : 422
+            $result = $auth->attempt(
+                trim(self::stringInput($request->post('login'))),
+                self::stringInput($request->post('password')),
+                $request
             );
-        });
-        // ==================== 结束：后台登录 ====================
+            if (!$result['ok']) {
+                $limited = $result['error'] === 'limited';
 
-        // ==================== 开始：后台安全退出 ====================
-        $app->router()->post('/admin/logout', static function (array $parameters, Request $request) use ($app, $auth): Response {
-            unset($parameters);
-
-            $administrator = $auth->currentAdministrator();
-            if ($administrator === null) {
-                return self::secure(Response::redirect($app->router()->url('admin.login'), 303));
+                return self::apiError(
+                    $app,
+                    $limited ? 'login_limited' : 'login_invalid',
+                    $app->i18n()->text($limited ? 'admin.admin.login_limited' : 'admin.admin.login_invalid'),
+                    $limited ? 429 : 422
+                );
             }
 
+            return self::api(self::sessionPayload($app, $auth, $access, $menu));
+        }, 'admin.api.login');
+
+        $app->router()->post($entryPath . '/api/logout', static function (array $parameters, Request $request) use ($app, $auth): Response {
+            unset($parameters);
+            if ($auth->currentAdministrator() === null) {
+                return self::apiError($app, 'unauthenticated', '登录状态已失效。', 401);
+            }
             if (!$app->csrf()->verify(self::stringInput($request->post('_token')))) {
-                return self::secure(Response::html(
-                    '<h1>403</h1><p>'
-                    . htmlspecialchars($app->i18n()->text('admin.admin.login_csrf'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
-                    . '</p>',
-                    403
-                ));
+                return self::apiError($app, 'csrf_invalid', $app->i18n()->text('admin.admin.login_csrf'), 403);
             }
 
             $auth->logout();
 
-            return self::secure(Response::redirect($app->router()->url('admin.login'), 303));
-        }, 'admin.logout');
-        // ==================== 结束：后台安全退出 ====================
+            return self::api([
+                'authenticated' => false,
+                'csrf' => $app->csrf()->token(),
+            ]);
+        }, 'admin.api.logout');
 
-        // ==================== 开始：后台控制台 ====================
-        $app->router()->get('/admin', static function () use ($app, $auth, $dashboard): Response {
-            $administrator = $auth->currentAdministrator();
-            if ($administrator === null) {
-                return self::secure(Response::redirect($app->router()->url('admin.login')));
+        $app->router()->get($entryPath . '/api/dashboard', static function () use ($app, $auth, $access, $dashboard): Response {
+            $permissions = self::authorize($app, $auth, $access, 'dashboard.view');
+            if ($permissions instanceof Response) {
+                return $permissions;
             }
 
-            $html = $app->template()->render(
-                'admin/index',
-                $dashboard->context($administrator)
-            );
+            return self::api([
+                'dashboard' => $dashboard->data(),
+            ]);
+        }, 'admin.api.dashboard');
 
-            return self::secure(Response::html($html));
-        }, 'admin.home');
-        // ==================== 结束：后台控制台 ====================
+        $app->router()->get($entryPath . '/api/settings', static function () use ($app, $auth, $access): Response {
+            $permissions = self::authorize($app, $auth, $access, 'settings.view');
+            if ($permissions instanceof Response) {
+                return $permissions;
+            }
+
+            return self::api(self::settingsPayload($app));
+        }, 'admin.api.settings');
+
+        $app->router()->post($entryPath . '/api/settings', static function (array $parameters, Request $request) use ($app, $auth, $access): Response {
+            unset($parameters);
+            $permissions = self::authorize($app, $auth, $access, 'settings.update');
+            if ($permissions instanceof Response) {
+                return $permissions;
+            }
+            if (!$app->csrf()->verify(self::stringInput($request->post('_token')))) {
+                return self::apiError($app, 'csrf_invalid', $app->i18n()->text('admin.admin.login_csrf'), 403);
+            }
+
+            $input = $request->post('settings', []);
+            if (!is_array($input)) {
+                return self::apiError($app, 'invalid_settings', '设置数据格式无效。', 422);
+            }
+
+            try {
+                $values = $app->settings()->save($input);
+                $app->i18n()->setLocale($values['site.locale']);
+            } catch (InvalidArgumentException $exception) {
+                return self::apiError($app, 'invalid_settings', $exception->getMessage(), 422);
+            } catch (Throwable) {
+                return self::apiError($app, 'settings_unavailable', '设置暂时无法保存，请稍后重试。', 503);
+            }
+
+            return self::api([
+                'message' => $app->i18n()->text('admin.message.saved'),
+                ...self::settingsPayload($app),
+            ]);
+        }, 'admin.api.settings.save');
     }
 
-    private static function loginPage(
-        Application $app,
-        string $login = '',
-        string $error = '',
-        int $status = 200
-    ): Response {
-        $context = $app->publicContext([
-            'area' => 'admin-login',
-            'title' => $app->i18n()->text('admin.admin.login_title'),
-            'admin' => [
-                'authenticated' => false,
-            ],
-            'form' => [
-                'login' => $login,
-                'error' => $error,
-            ],
-        ]);
+    private static function spaPage(Application $app, string $entryPath): Response
+    {
+        return self::secure(Response::html(self::renderSpaShell($app, $entryPath)));
+    }
 
-        return self::secure(Response::html($app->template()->render('admin/login', $context), $status));
+    /**
+     * 渲染固定的核心后台壳，不经过前台主题的 Loader 或 AqTpl 主题继承链。
+     *
+     * 这样切换、停用甚至删除任意前台主题都不会影响唯一的 Vue 管理后台。
+     */
+    private static function renderSpaShell(Application $app, string $entryPath): string
+    {
+        $view = __DIR__ . '/views/app.php';
+        if (!is_file($view)) {
+            throw new \RuntimeException('缺少核心 Vue 后台壳：' . $view);
+        }
+
+        // View 仅接收已收敛的标量数据和 Core Asset 服务，不传入主题上下文或敏感会话数据。
+        $locale = (string) $app->config()->get('app.locale', 'zh-CN');
+        $siteName = (string) $app->config()->get('app.name', 'AqTide');
+        $siteVersion = (string) $app->config()->get('app.version', '0.1.52');
+        $title = $app->i18n()->text('admin.admin.title');
+        $apiBase = $entryPath . '/api';
+        $asset = $app->asset();
+
+        ob_start();
+        try {
+            require $view;
+            return (string) ob_get_clean();
+        } catch (Throwable $exception) {
+            ob_end_clean();
+            throw $exception;
+        }
+    }
+
+    /**
+     * @return list<string>|Response
+     */
+    private static function authorize(
+        Application $app,
+        AdminAuth $auth,
+        AdminAccess $access,
+        string $permission
+    ): array|Response {
+        $administrator = $auth->currentAdministrator();
+        if ($administrator === null) {
+            return self::apiError($app, 'unauthenticated', '登录状态已失效。', 401);
+        }
+
+        $permissions = $access->permissions($administrator);
+        if (!$access->allows($permissions, $permission)) {
+            return self::apiError($app, 'forbidden', '当前账号没有访问此功能的权限。', 403);
+        }
+
+        return $permissions;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function sessionPayload(
+        Application $app,
+        AdminAuth $auth,
+        AdminAccess $access,
+        AdminMenu $menu
+    ): array {
+        $administrator = $auth->currentAdministrator();
+        if ($administrator === null) {
+            return [
+                'authenticated' => false,
+                'csrf' => $app->csrf()->token(),
+            ];
+        }
+
+        $permissions = $access->permissions($administrator);
+
+        return [
+            'authenticated' => true,
+            'user' => $administrator,
+            'permissions' => $permissions,
+            'menu' => $menu->visible($permissions),
+            'csrf' => $app->csrf()->token(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function settingsPayload(Application $app): array
+    {
+        $fields = [];
+        foreach ($app->settings()->fields() as $key => $field) {
+            $label = match ($key) {
+                'site.name' => $app->i18n()->text('admin.setting.site_name'),
+                'site.url' => $app->i18n()->text('admin.setting.site_url'),
+                'site.locale' => $app->i18n()->text('admin.setting.site_locale'),
+                default => $key,
+            };
+            $description = match ($key) {
+                'site.name' => $app->i18n()->text('admin.setting.site_name_help'),
+                'site.url' => $app->i18n()->text('admin.setting.site_url_help'),
+                'site.locale' => $app->i18n()->text('admin.setting.site_locale_help'),
+                default => '',
+            };
+            $fields[] = [
+                'key' => $key,
+                'label' => $label,
+                'description' => $description,
+                ...$field,
+            ];
+        }
+
+        return [
+            'settings' => [
+                'title' => $app->i18n()->text('admin.setting.title'),
+                'description' => $app->i18n()->text('admin.setting.description'),
+                'fields' => $fields,
+                'values' => $app->settings()->values(),
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private static function api(array $payload, int $status = 200): Response
+    {
+        return self::secure(Response::json($payload, $status));
+    }
+
+    private static function apiError(Application $app, string $error, string $message, int $status): Response
+    {
+        return self::api([
+            'authenticated' => false,
+            'error' => $error,
+            'message' => $message,
+            'csrf' => $app->csrf()->token(),
+        ], $status);
+    }
+
+    /**
+     * 读取并校验后台入口，避免配置值成为多段路径、控制字符或路由歧义。
+     */
+    private static function entryPath(Application $app): string
+    {
+        $entry = trim((string) $app->config()->get('admin.entry', 'aq-admin'), '/');
+
+        if (preg_match('/^[a-z][a-z0-9-]{1,63}$/', $entry) !== 1) {
+            $entry = 'aq-admin';
+        }
+
+        return '/' . $entry;
     }
 
     private static function secure(Response $response): Response

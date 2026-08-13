@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace AqTide\Core;
 
 use AqTide\App\Admin\Admin;
+use AqTide\App\Admin\AdminAuth;
 use AqTide\App\Api\Api;
 use AqTide\App\Site\Site;
 use AqTide\Core\Cache\Cache as CacheContract;
@@ -21,12 +22,14 @@ use AqTide\Core\Http\Request;
 use AqTide\Core\Routing\Router;
 use AqTide\Core\Security\Csrf;
 use AqTide\Core\Security\RateLimiter;
+use AqTide\Core\Setting\Settings;
 use AqTide\Core\Session\Session;
 use AqTide\Core\Template\Cache as TemplateCache;
 use AqTide\Core\Template\Compiler;
 use AqTide\Core\Template\Loader;
 use AqTide\Core\Template\Runtime as TemplateRuntime;
 use AqTide\Core\Template\Template;
+use Throwable;
 
 /**
  * AqTide Application。
@@ -66,7 +69,7 @@ final class Application
             (string) $this->config->get('app.fallback_locale', 'en-US')
         );
         $this->asset = new Asset(
-            (string) $this->config->get('app.version', '0.1.45')
+            (string) $this->config->get('app.version', '0.1.52')
         );
 
         $loader = new Loader(
@@ -131,6 +134,10 @@ final class Application
             fn (): Subscription => new Subscription($this->database())
         );
         $this->container->singleton(
+            Settings::class,
+            fn (): Settings => new Settings($this->database(), $this->config)
+        );
+        $this->container->singleton(
             CacheContract::class,
             function (): CacheContract {
                 $driver = (string) $this->config->get('cache.driver', 'file');
@@ -165,6 +172,9 @@ final class Application
         if ($this->booted) {
             return;
         }
+
+        // 已安装站点以数据库设置为准；未安装或数据库暂不可用时安全回退到实例配置。
+        $this->applyPersistedLocale();
 
         // ===== 长驻应用注册：开始 =====
         Site::register($this);
@@ -262,6 +272,19 @@ final class Application
         return $registry;
     }
 
+    /**
+     * 返回受控的站点设置平台。
+     */
+    public function settings(): Settings
+    {
+        $settings = $this->container->get(Settings::class);
+        if (!$settings instanceof Settings) {
+            throw new \RuntimeException('站点设置服务注册无效。');
+        }
+
+        return $settings;
+    }
+
 
     /**
      * 返回 AqTideEC 扩展目录客户端。
@@ -339,6 +362,16 @@ final class Application
         return $this->i18n;
     }
 
+    /**
+     * 返回核心静态资源 URL 生成器。
+     *
+     * 仅限 Core 与 App 使用；主题仍通过 AqTpl 的 asset 指令访问资源。
+     */
+    public function asset(): Asset
+    {
+        return $this->asset;
+    }
+
     public function template(): Template
     {
         return $this->template;
@@ -351,24 +384,61 @@ final class Application
      */
     public function publicContext(array $page = []): array
     {
+        // 已登录的后台用户同时是前台当前用户；主题只得到经过验证的最小公开资料。
+        $currentUser = (new AdminAuth($this))->currentAdministrator();
+        $loggedIn = $currentUser !== null;
+        $siteSettings = $this->siteSettings();
+
         return [
             'site' => [
-                'name' => (string) $this->config->get('app.name', 'AqTide'),
-                'url' => (string) $this->config->get('site.url', ''),
-                'version' => (string) $this->config->get('app.version', '0.1.45'),
+                'name' => $siteSettings['site.name'] ?? (string) $this->config->get('app.name', 'AqTide'),
+                'url' => $siteSettings['site.url'] ?? (string) $this->config->get('site.url', ''),
+                'version' => (string) $this->config->get('app.version', '0.1.52'),
             ],
             'user' => [
-                'logged_in' => false,
-                'name' => '',
-                'can_reply' => false,
+                'logged_in' => $loggedIn,
+                'name' => $loggedIn ? $currentUser['username'] : '',
+                'email' => $loggedIn ? $currentUser['email'] : '',
+                'role' => $loggedIn ? $currentUser['role'] : '',
+                'role_label' => $loggedIn
+                    ? $this->i18n()->text('user.role.' . $currentUser['role'])
+                    : '',
+                'can_access_admin' => $loggedIn,
+                'can_reply' => $loggedIn,
             ],
             'locale' => [
-                'code' => (string) $this->config->get('app.locale', 'zh-CN'),
+                'code' => $this->i18n->locale(),
             ],
             'page' => $page,
             'theme' => [
                 'id' => (string) $this->config->get('theme.active', 'default'),
             ],
         ];
+    }
+
+    private function applyPersistedLocale(): void
+    {
+        $locale = $this->siteSettings()['site.locale'] ?? '';
+        if ($locale === '') {
+            return;
+        }
+
+        try {
+            $this->i18n->setLocale($locale);
+        } catch (Throwable) {
+            // 设置表异常或旧数据语言无效时继续使用实例配置的默认语言。
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function siteSettings(): array
+    {
+        try {
+            return $this->settings()->values();
+        } catch (Throwable) {
+            return [];
+        }
     }
 }

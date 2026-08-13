@@ -13,6 +13,8 @@
 ```text
 source/core/       平台通用核心能力
 source/app/        site / admin / api / console 运行入口与界面编排
+admin/             唯一 Vue 管理后台源码，不属于前台主题
+build/             本机生成的正式部署 ZIP 与校验文件，不进入版本控制
 source/function/   少量无状态通用函数
 source/i18n/       官方服务端主语言数据
 modules/           官方业务模块

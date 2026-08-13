@@ -10,6 +10,10 @@
 
 # ==================== 开始：本地依赖与构建输出 ====================
 /vendor/
+/node_modules/
+/admin/node_modules/
+/admin/.env.local
 /build/
+!/public/static/admin/
 *.zip
 # ==================== 结束：本地依赖与构建输出 ====================

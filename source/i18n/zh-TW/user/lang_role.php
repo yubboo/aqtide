@@ -8,5 +8,6 @@ declare(strict_types=1);
  */
 return [
     'member' => '會員',
+    'super_administrator' => '超級管理員',
     'administrator' => '管理員',
 ];

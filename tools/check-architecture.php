@@ -25,12 +25,16 @@ $warnings = [];
 // ==================== 开始：顶级目录白名单 ====================
 $allowedRootDirectories = [
     '.agent-skills',
+    'admin',
+    'build',
+    '.git',
     'bin',
     'config',
     'docs',
     'extensions',
     'install',
     'modules',
+    'node_modules',
     'public',
     'source',
     'storage',
@@ -66,6 +70,35 @@ foreach (new DirectoryIterator($root) as $item) {
 }
 // ==================== 结束：顶级目录白名单 ====================
 
+// ==================== 开始：Vue 后台工程边界 ====================
+$adminProjectFiles = [
+    'admin/package.json',
+    'admin/vite.config.mjs',
+    'admin/index.html',
+    'admin/src/main.js',
+    'admin/src/App.vue',
+    'admin/src/api/admin.js',
+    'admin/src/router/index.js',
+    'admin/src/router/routes.js',
+    'admin/src/router/guards.js',
+    'admin/src/stores/session.js',
+    'admin/src/layouts/AdminLayout.vue',
+    'admin/src/views/LoginView.vue',
+    'admin/src/views/DashboardView.vue',
+    'admin/src/views/SettingsView.vue',
+];
+
+foreach ($adminProjectFiles as $relative) {
+    if (!is_file($root . '/' . $relative)) {
+        $errors[] = '缺少 Vue 后台工程文件：/' . $relative;
+    }
+}
+
+if (is_dir($root . '/resources/admin')) {
+    $errors[] = 'Vue 后台源码不得保留在 /resources/admin；请使用根目录 /admin/src。';
+}
+// ==================== 结束：Vue 后台工程边界 ====================
+
 // ==================== 开始：静态资源归口 ====================
 $forbiddenAssetDirectoryNames = ['static', 'assets', 'css', 'js', 'img', 'image', 'images'];
 $restrictedRoots = [
@@ -96,7 +129,7 @@ foreach ($restrictedRoots as $restrictedRoot) {
     }
 }
 
-$requiredStaticDirectories = ['css', 'js', 'image', 'font', 'vendor'];
+$requiredStaticDirectories = ['admin', 'css', 'js', 'image', 'font', 'vendor'];
 $publicStatic = $root . '/public/static';
 if (!is_dir($publicStatic)) {
     $errors[] = '缺少官方公共静态资源根：/public/static/';

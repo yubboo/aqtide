@@ -72,7 +72,7 @@ final class AdminAuth
             return ['ok' => false, 'error' => 'invalid'];
         }
 
-        if (!$this->users()->verifyPassword($user, $password) || !$this->users()->isAdministrator($user)) {
+        if (!$this->users()->verifyPassword($user, $password) || !$this->users()->canAccessAdministration($user)) {
             return ['ok' => false, 'error' => 'invalid'];
         }
 
@@ -132,7 +132,7 @@ final class AdminAuth
         }
 
         $user = $this->users()->findById($userId);
-        if ($user === null || !$this->users()->isAdministrator($user)) {
+        if ($user === null || !$this->users()->canAccessAdministration($user)) {
             $this->clearSession();
             return null;
         }

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.45 管理后台认证与 Dashboard 回归测试。
+ * AqTide 0.1.52 管理后台认证与 Dashboard 回归测试。
  *
  * 使用 SQLite 内存连接替代真实生产数据库，只验证应用层认证、Session、CSRF、
  * 限流、User Module 边界与后台模板；MySQL/PostgreSQL 真实 E2E 仍以实际部署测试为准。
@@ -174,6 +174,16 @@ $pdo->users[1] = [
     'created_at' => date('Y-m-d H:i:s'),
     'updated_at' => date('Y-m-d H:i:s'),
 ];
+$pdo->users[2] = [
+    'id' => 2,
+    'username' => 'super-admin',
+    'email' => 'super-admin@example.com',
+    'password_hash' => password_hash('Super-Password-123!', PASSWORD_DEFAULT),
+    'role' => 'super_administrator',
+    'status' => 'active',
+    'created_at' => date('Y-m-d H:i:s'),
+    'updated_at' => date('Y-m-d H:i:s'),
+];
 
 $config = new Config($root);
 $database = new Database($config);
@@ -191,65 +201,114 @@ $app->container()->set(Database::class, $database);
 $app->container()->set(CacheContract::class, $cache);
 $app->boot();
 
-$response = $app->router()->dispatch(new Request('GET', '/admin'));
-if ($response->status() !== 302) {
-    $errors[] = '未登录访问 /admin 没有重定向到登录页。';
+$adminHome = $app->router()->url('admin.home');
+$adminSession = $app->router()->url('admin.api.session');
+$adminLogin = $app->router()->url('admin.api.login');
+$adminLogout = $app->router()->url('admin.api.logout');
+$adminDashboard = $app->router()->url('admin.api.dashboard');
+
+if ($adminHome !== '/aq-admin' || $adminSession !== '/aq-admin/api/session') {
+    $errors[] = '后台默认入口或会话 API 没有使用唯一的 /aq-admin 前缀。';
 }
 
-$response = $app->router()->dispatch(new Request('GET', '/admin/login'));
-if ($response->status() !== 200 || !str_contains($response->content(), 'name="login"') || !str_contains($response->content(), 'name="_token"')) {
-    $errors[] = '后台登录页没有正确渲染账号字段或 CSRF。';
+$response = $app->router()->dispatch(new Request('GET', $adminHome));
+if (
+    $response->status() !== 200
+    || !str_contains($response->content(), 'data-admin-entry="/aq-admin"')
+    || !str_contains($response->content(), '/static/admin/admin.js')
+) {
+    $errors[] = 'Vue 后台壳没有按默认后台入口正确渲染。';
+}
+
+if (
+    !is_file($root . '/source/app/admin/views/app.php')
+    || is_file($root . '/extensions/themes/default/views/admin/app.php')
+) {
+    $errors[] = 'Vue 后台壳没有保持在核心 Admin 目录，或仍然错误地落在主题目录。';
+}
+
+$response = $app->router()->dispatch(new Request('GET', $adminSession));
+if ($response->status() !== 200 || !str_contains($response->content(), '"authenticated":false') || !str_contains($response->content(), '"csrf":')) {
+    $errors[] = '未登录 Vue 后台会话接口没有返回登录状态和 CSRF。';
 }
 
 $token = $app->csrf()->token();
 $response = $app->router()->dispatch(new Request(
     'POST',
-    '/admin/login',
+    $adminLogin,
     [],
     ['_token' => $token, 'login' => 'admin', 'password' => 'wrong-password'],
     [],
     ['REMOTE_ADDR' => '127.0.0.1']
 ));
 if ($response->status() !== 422 || !str_contains($response->content(), '账号、密码或管理员权限不正确')) {
-    $errors[] = '错误密码没有返回统一管理员登录失败提示。';
+    $errors[] = 'Vue 后台错误密码没有返回统一管理员登录失败提示。';
 }
 
 $token = $app->csrf()->token();
 $response = $app->router()->dispatch(new Request(
     'POST',
-    '/admin/login',
+    $adminLogin,
     [],
     ['_token' => $token, 'login' => 'admin@example.com', 'password' => 'Correct-Password-123!'],
     [],
     ['REMOTE_ADDR' => '127.0.0.1']
 ));
-if ($response->status() !== 303) {
-    $errors[] = '正确管理员凭据没有完成登录重定向。';
+if ($response->status() !== 200 || !str_contains($response->content(), 'admin@example.com')) {
+    $errors[] = '正确管理员凭据没有完成 Vue 后台登录。';
 }
 
-$response = $app->router()->dispatch(new Request('GET', '/admin'));
-if ($response->status() !== 200 || !str_contains($response->content(), 'admin@example.com') || !str_contains($response->content(), 'AqTide 0.1.45')) {
-    $errors[] = '管理员登录后 Dashboard 没有正确渲染。';
+$response = $app->router()->dispatch(new Request('GET', $adminDashboard));
+if ($response->status() !== 200 || !str_contains($response->content(), '"dashboard"') || !str_contains($response->content(), '"user_count":2')) {
+    $errors[] = '管理员登录后 Vue Dashboard API 没有正确返回数据。';
+}
+
+$response = $app->router()->dispatch(new Request('GET', '/'));
+if (
+    $response->status() !== 200
+    || !str_contains($response->content(), 'aq-user-menu')
+    || !str_contains($response->content(), 'href="/user"')
+    || !str_contains($response->content(), 'href="/aq-admin"')
+) {
+    $errors[] = '管理员登录后，前台导航没有显示个人中心和后台管理入口。';
 }
 
 $token = $app->csrf()->token();
 $response = $app->router()->dispatch(new Request(
     'POST',
-    '/admin/logout',
+    $adminLogout,
     [],
     ['_token' => $token],
     [],
     ['REMOTE_ADDR' => '127.0.0.1']
 ));
-if ($response->status() !== 303) {
-    $errors[] = '后台安全退出没有返回 303。';
+if ($response->status() !== 200 || !str_contains($response->content(), '"authenticated":false')) {
+    $errors[] = 'Vue 后台安全退出没有正确清理会话。';
 }
 
-$response = $app->router()->dispatch(new Request('GET', '/admin'));
-if ($response->status() !== 302) {
-    $errors[] = '退出后 /admin 仍可直接访问。';
+$response = $app->router()->dispatch(new Request('GET', $adminSession));
+if ($response->status() !== 200 || !str_contains($response->content(), '"authenticated":false')) {
+    $errors[] = '退出后 Vue 后台会话仍处于已登录状态。';
 }
-// ==================== 结束：真实后台路由认证 ====================
+
+$token = $app->csrf()->token();
+$response = $app->router()->dispatch(new Request(
+    'POST',
+    $adminLogin,
+    [],
+    ['_token' => $token, 'login' => 'super-admin', 'password' => 'Super-Password-123!'],
+    [],
+    ['REMOTE_ADDR' => '127.0.0.1']
+));
+if ($response->status() !== 200 || !str_contains($response->content(), '"role":"super_administrator"')) {
+    $errors[] = '超级管理员凭据没有获得 Vue 后台登录权限。';
+}
+
+$response = $app->router()->dispatch(new Request('GET', $adminDashboard));
+if ($response->status() !== 200 || !str_contains($response->content(), '"dashboard"')) {
+    $errors[] = '超级管理员没有获得 Vue 后台 Dashboard 权限。';
+}
+// ==================== 结束：真实 Vue 后台路由认证 ====================
 
 // ==================== 开始：临时文件清理 ====================
 $iterator = new RecursiveIteratorIterator(

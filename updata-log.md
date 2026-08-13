@@ -1,3 +1,15 @@
+## 0.1.52 — 2026-08-13
+
+- 完成 Vue Admin 骨架：SPA 壳、同源 Cookie Session 恢复、登录/退出、Dashboard 与权限驱动菜单统一使用可配置的后台入口和 API 前缀。
+- 首个后台功能接入 Settings Platform。服务端集中声明可修改字段、校验站点名称、HTTP(S) 地址与默认语言，并拒绝未声明的设置键。
+- 前端构建产物固定输出到 `public/static/admin/`；构建配置禁用 `public/` 自动复制，避免输出目录递归嵌套。
+
+## 0.1.46 — 2026-08-13
+
+- 前台导航增加账户头像。已登录用户可通过鼠标悬停或键盘聚焦访问个人中心、安全退出，以及已有的后台入口。
+- 默认复用 Vue Admin 路由：`/aq-admin`、`/aq-admin/login` 与 `/aq-admin/settings`；可通过 `aq-config.php` 的 `admin.entry` 使用自定义单段入口，不创建第二套后台入口或会话 API。
+- 后台权限白名单同时识别 `super_administrator` 与 `administrator`，服务端鉴权、Vue 菜单和前台入口保持一致。
+
 ## 0.1.45
 
 - Installer 语言包改为显式变量定义：`lang_install.php` 定义 `$clang`、`lang_check.php` 定义 `$checklang`、`lang_database.php` 定义 `$dblang`。
@@ -11,8 +23,8 @@
 
 ## 版本规则
 
-- 当前版本：`0.1.45`。
-- 后续依次：`0.1.46`、`0.1.47` …… `0.1.100`。
+- 当前版本：`0.1.52`。
+- 后续依次：`0.1.53`、`0.1.54` …… `0.1.100`。
 - 完成 `0.1.100` 后进入 `0.2.0`。
 - 每个版本必须先更新开发记录，再同步本面向用户的功能更新记录。
 

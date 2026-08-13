@@ -321,7 +321,7 @@ $groupIcons = [
 
                     <!-- ==================== 开始：Installer 主内容 ==================== -->
                     <div class="install-content" id="install-content">
-                        <?php if ($error !== null && $step !== 4): ?>
+                        <?php if ($error !== null && $step !== 2 && $step !== 4): ?>
                             <div class="notice notice--error<?= $step === 3 ? ' notice--environment-fallback' : '' ?>" role="alert">
                                 <span class="notice__icon" aria-hidden="true">!</span>
                                 <div>
@@ -844,6 +844,12 @@ $groupIcons = [
 
                         <div class="install-actions__right">
                             <?php if ($step === 2): ?>
+                                <?php if ($error !== null): ?>
+                                    <span class="license-action-alert" role="alert">
+                                        <span class="license-action-alert__icon" aria-hidden="true">!</span>
+                                        <span><?= aq_install_escape($error) ?></span>
+                                    </span>
+                                <?php endif; ?>
                                 <label class="license-confirmation<?= $licenseReady ? '' : ' is-disabled' ?>" id="license-confirmation" for="license-agreement-confirm">
                                     <input id="license-agreement-confirm" type="checkbox" name="agreement_confirm" value="1" form="license-accept-form" required <?= $licenseAccepted ? 'checked' : '' ?> <?= $licenseReady ? '' : 'disabled' ?>>
                                     <span class="license-confirmation__box" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3.7 8.2 2.7 2.7 5.9-6"/></svg></span>

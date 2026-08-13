@@ -1,9 +1,15 @@
-# AqTide 0.1.45
+# AqTide 0.1.52
 
 AqTide 是面向 CMS、强论坛 BBS 与 AI 场景设计的模块化 PHP 平台。0.1.x 当前重点是把启动、配置、安装、路由、模块、国际化、AqTpl、主题与安全边界逐步做成可真实部署和持续演进的基础平台。
 
 
 
+
+## 0.1.52 Vue Admin 骨架与 Settings Platform
+
+- 前台导航新增账户头像；管理员登录后悬停或键盘聚焦可进入个人中心、后台管理及安全退出。
+- `administrator` 与 `super_administrator` 均由服务端统一授权进入后台；Vue Admin 复用既有的 `/aq-admin/api/session` 会话接口。
+- `/aq-admin` 是默认且唯一的后台入口；可在 `aq-config.php` 通过 `admin.entry` 改为合法的单段小写路径，Vue 不自行决定角色权限。
 
 ## 0.1.45 Installer 语言变量显式化
 

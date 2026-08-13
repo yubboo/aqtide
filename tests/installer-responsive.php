@@ -43,12 +43,26 @@ if (preg_match('/\.is-touch-device\s+\.welcome-shell\s*\{[\s\S]{0,260}?flex-dire
     $errors[] = '真实触控设备必须强制欢迎页纵向单列，避免“桌面版网站”绕过窄屏媒体查询。';
 }
 
+if (preg_match('/@media\s*\(min-width:\s*981px\)\s*\{[\s\S]*?\.is-touch-device\s+\.welcome-shell\s*\{[\s\S]{0,320}?flex-direction:\s*row;/i', $css) !== 1) {
+    $errors[] = '宽屏触控桌面必须恢复欢迎页双栏布局，不能被移动端单列规则覆盖。';
+}
+
 if (preg_match('/\.welcome-capabilities\s*\{[\s\S]{0,180}?display:\s*grid;[\s\S]{0,180}?grid-template-columns:\s*repeat\(auto-fit/i', $css) !== 1) {
     $errors[] = '欢迎能力卡必须由 Grid 自适应列数。';
 }
 
 if (!str_contains($css, '.database-choice-grid') || !str_contains($css, '.check-gallery')) {
     $errors[] = '数据库与环境检测卡片 Grid 不完整。';
+}
+
+if (preg_match('/\.database-choice-grid--primary\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/is', $css) !== 1
+    || !str_contains($css, '.database-choice__redis .database-choice-card')
+    || !str_contains($css, 'width: calc((100% - (2 * var(--database-card-gap))) / 3);')) {
+    $errors[] = '宽屏数据库选择必须保持三个主数据库同排，Redis 独占下一行居中。';
+}
+
+if (preg_match('/\.is-touch-device\s+\.database-choice-grid\s*\{[^}]*grid-template-columns:/is', $css) === 1) {
+    $errors[] = '触控设备标记不得在宽屏覆盖数据库卡片的三列布局。';
 }
 
 if (!str_contains($css, ".database-choice-grid,\n    .form-grid,")

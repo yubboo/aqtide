@@ -1,12 +1,14 @@
 <?php
 declare(strict_types=1);
 
-/**
- * AqTide English (US) admin 语言：lang_setting.php。
- *
- * 语言文件只返回纯数组，不执行数据库、IO 或业务逻辑。
- */
 return [
     'title' => 'Settings',
+    'description' => 'Manage public site details and baseline runtime settings.',
     'save' => 'Save settings',
+    'site_name' => 'Site name',
+    'site_name_help' => 'The brand name shown on the site and in Admin.',
+    'site_url' => 'Site URL',
+    'site_url_help' => 'Enter a complete HTTP or HTTPS URL. Leave empty to use the deployed address.',
+    'site_locale' => 'Default language',
+    'site_locale_help' => 'New visitors and pages without an explicit locale use this language.',
 ];
