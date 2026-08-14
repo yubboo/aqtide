@@ -12,7 +12,7 @@
 - i18n：PHP Array 唯一人工维护源；zh-CN / zh-TW / en-US 完全同构。
 - Template：AqTpl，自研安全编译式模板引擎。
 - Template Cache：PHP 编译缓存 + Dependency Metadata + OPcache。
-- Theme：`manifest.json`、`views/`、`fragments/`、`units/`、`presets/`。
+- Theme：默认主题使用 `default_*.json`（标准示例 `default_aqtide.json`），主题根目录直接按 `common/`、`forum/`、`site/` 等模板能力分类，并配合 `static/images/`、`static/fonts/`、按能力分类的 `static/css/`、`static/js/`、`units/`、`presets/` 与 `i18n/`；主题编译缓存位于 `storage/cache/theme/css/`。
 - Visual：AqUnit + Preset + AqDIY Area，后续共用 AqUnit Document。
 - Static：唯一 `public/static/`，CSS / JS / Image / Font / Vendor。
 - Queue：文件队列基础接口，后续接持久 Worker。

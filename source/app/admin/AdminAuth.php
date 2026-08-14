@@ -12,19 +12,22 @@ use AqTide\Modules\User\UserService;
  *
  * 主要职责：
  * - 管理员登录与安全退出。
- * - 管理后台 Session 身份与超时检查。
+ * - 复用前台用户 Session，提供管理员身份与超时检查。
  * - 管理员登录限流与统一失败提示。
  * - 始终通过 User Module 获取用户身份，不在 Admin 内重复访问 users 表。
  *
  * 关联文件：
  * - /source/app/admin/Admin.php
  * - /modules/user/src/UserService.php
+ * - /modules/user/src/UserAuth.php
  * - /source/core/session/Session.php
  * - /source/core/security/RateLimiter.php
  */
 final class AdminAuth
 {
-    private const SESSION_KEY = '_aq_admin';
+    // 后台管理员与前台用户共享同一登录态；角色只决定管理能力，不再创建第二个用户。
+    private const SESSION_KEY = '_aq_user';
+    private const LEGACY_SESSION_KEY = '_aq_admin';
 
     /**
      * 不存在账号时仍执行一次密码哈希校验，减少账号枚举的明显时间差。
@@ -83,13 +86,7 @@ final class AdminAuth
         }
 
         $this->users()->refreshPasswordHash($userId, $password, $passwordHash);
-        $this->app->session()->regenerate(true);
-        $now = time();
-        $this->app->session()->set(self::SESSION_KEY, [
-            'user_id' => $userId,
-            'login_at' => $now,
-            'last_seen_at' => $now,
-        ]);
+        $this->startSession($userId);
         $this->app->csrf()->rotate();
 
         $this->app->rateLimiter()->reset($ipKey, $ipWindow);
@@ -107,7 +104,7 @@ final class AdminAuth
     public function currentAdministrator(): ?array
     {
         // ==================== 开始：管理员 Session 验证 ====================
-        $state = $this->app->session()->get(self::SESSION_KEY);
+        $state = $this->sessionState();
         if (!is_array($state)) {
             return null;
         }
@@ -163,6 +160,42 @@ final class AdminAuth
     private function clearSession(): void
     {
         $this->app->session()->remove(self::SESSION_KEY);
+        $this->app->session()->remove(self::LEGACY_SESSION_KEY);
+    }
+
+    private function startSession(int $userId): void
+    {
+        $this->app->session()->regenerate(true);
+        $now = time();
+        $this->app->session()->set(self::SESSION_KEY, [
+            'user_id' => $userId,
+            'login_at' => $now,
+            'last_seen_at' => $now,
+        ]);
+        $this->app->session()->remove(self::LEGACY_SESSION_KEY);
+    }
+
+    /**
+     * 兼容 0.1.61 及更早版本的后台 Session，并在第一次访问时迁移到统一用户 Session。
+     *
+     * @return array<string, mixed>|null
+     */
+    private function sessionState(): ?array
+    {
+        $state = $this->app->session()->get(self::SESSION_KEY);
+        if (is_array($state)) {
+            return $state;
+        }
+
+        $legacy = $this->app->session()->get(self::LEGACY_SESSION_KEY);
+        if (!is_array($legacy)) {
+            return null;
+        }
+
+        $this->app->session()->set(self::SESSION_KEY, $legacy);
+        $this->app->session()->remove(self::LEGACY_SESSION_KEY);
+
+        return $legacy;
     }
 
     private function users(): UserService

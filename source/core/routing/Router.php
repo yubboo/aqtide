@@ -80,10 +80,16 @@ final class Router
 
         $path = $this->named[$name]->path;
         foreach ($parameters as $key => $value) {
-            $path = str_replace('{' . $key . '}', rawurlencode((string) $value), $path);
+            $value = (string) $value;
+            $catchAll = implode('/', array_map(
+                static fn (string $segment): string => rawurlencode($segment),
+                explode('/', str_replace('\\', '/', $value))
+            ));
+            $path = str_replace('{' . $key . '...}', $catchAll, $path);
+            $path = str_replace('{' . $key . '}', rawurlencode($value), $path);
         }
 
-        if (preg_match('/\{[A-Za-z_][A-Za-z0-9_]*\}/', $path) === 1) {
+        if (preg_match('/\{[A-Za-z_][A-Za-z0-9_]*(?:\.\.\.)?\}/', $path) === 1) {
             throw new RuntimeException('命名路由缺少必要参数：' . $name);
         }
 
@@ -110,7 +116,7 @@ final class Router
         $cursor = 0;
 
         preg_match_all(
-            '/\{([A-Za-z_][A-Za-z0-9_]*)\}/',
+            '/\{([A-Za-z_][A-Za-z0-9_]*)(\.\.\.)?\}/',
             $routePath,
             $matches,
             PREG_OFFSET_CAPTURE
@@ -120,7 +126,7 @@ final class Router
             [$token, $offset] = $match;
             $literal = substr($routePath, $cursor, $offset - $cursor);
             $regex .= preg_quote($literal, '#');
-            $regex .= '([^/]+)';
+            $regex .= (($matches[2][$index][0] ?? '') === '...') ? '(.+)' : '([^/]+)';
             $names[] = $matches[1][$index][0];
             $cursor = $offset + strlen($token);
         }

@@ -22,7 +22,7 @@ foreach ($iterator as $file) {
     $relative = str_replace($root . DIRECTORY_SEPARATOR, '', $path);
 
     // AqTpl 主题源文件虽然是 .php 后缀，但不是 PHP 程序，交给 AqTpl Compiler 检查。
-    if (preg_match('#^extensions/themes/[^/]+/(views|fragments|units)/#', str_replace('\\', '/', $relative)) === 1) {
+    if (preg_match('#^extensions/themes/[^/]+/(common|site|forum|blog|ai|user|error|layouts|units)/#', str_replace('\\', '/', $relative)) === 1) {
         $source = (string) file_get_contents($path);
         if (stripos($source, '<?php') !== false || str_contains($source, '<?=')) {
             $errors[] = 'AqTpl 源 View 含原生 PHP 标签：' . $relative;

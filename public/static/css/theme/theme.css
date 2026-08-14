@@ -30,19 +30,19 @@
 
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --aq-theme-page-start: #101722;
-    --aq-theme-page-end: #171321;
-    --aq-theme-page-glow: rgba(43, 59, 82, .68);
-    --aq-theme-panel: rgba(24, 32, 45, .72);
-    --aq-theme-panel-soft: rgba(27, 36, 51, .58);
-    --aq-theme-panel-strong: rgba(31, 42, 58, .84);
-    --aq-theme-border: rgba(183, 207, 238, .16);
-    --aq-theme-text: #edf3fb;
-    --aq-theme-text-secondary: #b2bfd0;
-    --aq-theme-text-muted: #8290a4;
-    --aq-theme-accent: #9bbcff;
-    --aq-theme-accent-soft: rgba(123, 165, 235, .18);
-    --aq-theme-shadow: rgba(0, 0, 0, .28);
+    --aq-theme-page-start: #070707;
+    --aq-theme-page-end: #181818;
+    --aq-theme-page-glow: rgba(255, 255, 255, .10);
+    --aq-theme-panel: rgba(24, 24, 24, .82);
+    --aq-theme-panel-soft: rgba(16, 16, 16, .72);
+    --aq-theme-panel-strong: rgba(36, 36, 36, .92);
+    --aq-theme-border: rgba(255, 255, 255, .15);
+    --aq-theme-text: #f2f2f2;
+    --aq-theme-text-secondary: #b7b7b7;
+    --aq-theme-text-muted: #858585;
+    --aq-theme-accent: #dddddd;
+    --aq-theme-accent-soft: rgba(255, 255, 255, .14);
+    --aq-theme-shadow: rgba(0, 0, 0, .58);
 }
 
 /* 只在首屏已经完成后启用过渡，避免硬刷新看到主题变量逐项落位。 */

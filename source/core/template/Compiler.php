@@ -180,6 +180,27 @@ final class Compiler
         ) ?? $source;
 
         $source = preg_replace_callback(
+            '/\{theme-css\s+([A-Za-z0-9_-]+)\}/',
+            static fn (array $m): string =>
+                '<?= $runtime->output($runtime->themeCss(' . var_export($m[1], true) . ')) ?>',
+            $source
+        ) ?? $source;
+
+        $source = preg_replace_callback(
+            '/\{theme-js\s+([A-Za-z0-9_-]+)\}/',
+            static fn (array $m): string =>
+                '<?= $runtime->output($runtime->themeJs(' . var_export($m[1], true) . ')) ?>',
+            $source
+        ) ?? $source;
+
+        $source = preg_replace_callback(
+            '/\{theme-static\s+((?:images|fonts)\/[A-Za-z0-9_.\/-]+)\}/',
+            static fn (array $m): string =>
+                '<?= $runtime->output($runtime->themeStatic(' . var_export($m[1], true) . ')) ?>',
+            $source
+        ) ?? $source;
+
+        $source = preg_replace_callback(
             '/\{route\s+([A-Za-z0-9_.-]+)\}/',
             static fn (array $m): string =>
                 '<?= $runtime->output($runtime->route(' . var_export($m[1], true) . ')) ?>',

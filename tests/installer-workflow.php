@@ -12,6 +12,7 @@ $helper = (string) file_get_contents($root . '/install/include/install.php');
 $database = (string) file_get_contents($root . '/install/include/database.php');
 $setup = (string) file_get_contents($root . '/install/setup-config.php');
 $js = (string) file_get_contents($root . '/install/static/install.js');
+$css = (string) file_get_contents($root . '/install/static/install.css');
 $errors = [];
 
 foreach ([
@@ -94,6 +95,9 @@ if (!str_contains($database, 'function aq_install_site_payload')
     || strpos($database, 'aq_install_site_payload') > strpos($database, 'aq_install_database_initialize')) {
     // 函数存在是硬要求；真正调用顺序由 index 的正式安装分支继续检查。
 }
+if (!str_contains($database, "'super_administrator','active'")) {
+    $errors[] = 'Installer 首个管理员账号必须写入 super_administrator。';
+}
 $siteValidationNeedle = 'aq_install_site_payload(aq_install_site_session_source())';
 if (!str_contains($index, $siteValidationNeedle)
     || !str_contains($index, '$probe = aq_install_database_probe($database);')
@@ -118,6 +122,22 @@ if (!str_contains($database, "'system.installed_version'")
 }
 if (!str_contains($template, 'data-transaction-tasks') || !str_contains($js, 'renderTransactionTasks')) {
     $errors[] = '正式安装页必须展示真实服务器任务明细。';
+}
+if (!str_contains($template, 'data-installation-admin')
+    || !str_contains($template, 'aq_install_admin_url()')
+    || str_contains($template, 'href="/admin"')) {
+    $errors[] = '安装完成页后台入口仍然使用历史 /admin 地址。';
+}
+if (!str_contains($helper, 'function aq_install_admin_url')
+    || !str_contains($helper, "'aq-admin'")) {
+    $errors[] = 'Installer 没有提供统一的 aq-admin 后台入口解析。';
+}
+if (substr_count($index, "'admin' => aq_install_admin_url(") < 2) {
+    $errors[] = '正式安装完成响应和进度文件没有统一返回当前后台入口。';
+}
+if (!str_contains($js, 'item.dataset.status')
+    || !str_contains($css, '.transaction-activity__item[data-status="success"]')) {
+    $errors[] = '安装明细没有把服务器成功状态转换为绿色完成样式。';
 }
 if (str_contains($js, 'existingTables.join')) {
     $errors[] = '数据库探测页禁止再输出整串既有表名。';

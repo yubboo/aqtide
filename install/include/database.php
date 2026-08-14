@@ -798,7 +798,7 @@ function aq_install_database_initialize(
 
         $userSql = "INSERT INTO {$usersTable} "
             . "(username,email,password_hash,role,status,created_at,updated_at) "
-            . "VALUES (:username,:email,:password,'administrator','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)";
+            . "VALUES (:username,:email,:password,'super_administrator','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)";
 
         $userStatement = $pdo->prepare($userSql);
         $userStatement->execute([

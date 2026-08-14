@@ -17,6 +17,8 @@ $database = (string) file_get_contents($root . '/install/include/database.php');
 $rules = (string) file_get_contents($root . '/docs/rules/development.md');
 $review = (string) file_get_contents($root . '/docs/rules/review.md');
 $zhDatabaseLanguage = (string) file_get_contents($root . '/source/i18n/zh-CN/install/lang_database.php');
+$zhTwDatabaseLanguage = (string) file_get_contents($root . '/source/i18n/zh-TW/install/lang_database.php');
+$enDatabaseLanguage = (string) file_get_contents($root . '/source/i18n/en-US/install/lang_database.php');
 $errors = [];
 
 // ==================== 开始：硬刷新首屏稳定 ====================
@@ -50,6 +52,49 @@ if (!str_contains($css, '[data-installer-root].is-entering .stage')) {
 }
 if (!str_contains($css, 'var(--aq-install-progress, 0%)')) {
     $errors[] = '顶部进度 CSS 缺少安全 fallback。';
+}
+
+foreach (['data-database-test-status', 'data-database-test-status-label', 'data-database-test-status-icon'] as $statusHook) {
+    if (!str_contains($template, $statusHook)) {
+        $errors[] = '数据库底栏缺少检测状态提醒节点：' . $statusHook;
+    }
+}
+foreach (['database-test-modal', 'data-database-modal-close', 'data-database-modal-icon', 'aria-haspopup="dialog"', 'aria-controls="database-test-modal"'] as $modalHook) {
+    if (!str_contains($template, $modalHook)) {
+        $errors[] = '数据库检测详情弹窗缺少节点或可访问性钩子：' . $modalHook;
+    }
+}
+$modalPosition = strpos($template, 'class="install-confirm-modal database-test-modal"');
+$resultPosition = strpos($template, 'id="database-result"');
+if ($modalPosition === false || $resultPosition === false || $resultPosition < $modalPosition) {
+    $errors[] = '数据库连接详情仍停留在表单内容区，没有收纳到检测详情弹窗。';
+}
+foreach (['setDatabaseTestStatus', "setDatabaseTestStatus('testing')", "setDatabaseTestStatus(data.safe ? 'passed' : 'failed')", "setDatabaseTestStatus('stale')"] as $statusBehavior) {
+    if (!str_contains($script, $statusBehavior)) {
+        $errors[] = '数据库检测结果状态链缺少：' . $statusBehavior;
+    }
+}
+foreach (['initDatabaseTestModal', 'closeDatabaseTestModal', 'trigger.addEventListener(\'click\', openModal)', 'modal.querySelectorAll(\'[data-database-modal-close]\')'] as $modalBehavior) {
+    if (!str_contains($script, $modalBehavior)) {
+        $errors[] = '数据库检测状态没有接入详情弹窗交互：' . $modalBehavior;
+    }
+}
+foreach (['.database-test-status.is-passed', '.database-test-status.is-failed', '.database-test-status[hidden]', '.connection-result[hidden]', 'visibility: hidden;', 'min-height: 52px;'] as $statusStyle) {
+    if (!str_contains($css, $statusStyle)) {
+        $errors[] = '数据库底栏检测状态缺少样式：' . $statusStyle;
+    }
+}
+foreach (['.database-test-modal__panel', '.database-test-modal__heading', '.database-test-modal .connection-result', 'backdrop-filter: blur(12px)'] as $modalStyle) {
+    if (!str_contains($css, $modalStyle)) {
+        $errors[] = '数据库检测详情弹窗缺少视觉样式：' . $modalStyle;
+    }
+}
+foreach ([$zhDatabaseLanguage, $zhTwDatabaseLanguage, $enDatabaseLanguage] as $databaseLanguage) {
+    foreach (['test_status_testing', 'test_status_passed', 'test_status_failed', 'test_result_eyebrow', 'test_result_title', 'test_result_close'] as $statusKey) {
+        if (!str_contains($databaseLanguage, "'{$statusKey}'")) {
+            $errors[] = '数据库检测状态缺少多语言文案：' . $statusKey;
+        }
+    }
 }
 
 if (str_contains($template, 'check-scan-progress') || str_contains($script, 'data-check-progress') || str_contains($css, '.check-scan-progress')) {

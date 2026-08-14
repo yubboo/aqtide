@@ -45,8 +45,9 @@
 
 ## CSS
 
-- 前台 / Core 官方公共样式统一放 `public/static/css/`，脚本统一放 `public/static/js/`，图片统一放 `public/static/image/`；独立 Vue Admin 的生产构建产物固定放 `public/static/admin/`。
-- 主题不重新创建第二套正常运行时 static；Installer 只使用自身可删除的 `install/static/`。
+- 系统级前台 / Core 公共样式统一放 `public/static/css/`；主题 CSS、JavaScript、图片和字体源文件必须分别放入 `extensions/themes/{id}/static/css/`、`static/js/`、`static/images/`、`static/fonts/`，主题编译缓存必须放入 `storage/cache/theme/css/`；独立 Vue Admin 的生产构建产物固定放 `public/static/admin/`。
+- 默认主题描述文件使用 `default_*.json`，其中 `default` 固定、`*` 可自定义，标准示例为 `default_aqtide.json`；主题描述文件禁止使用通用 `manifest.json`。AEC 扩展包根目录的 `manifest.json` 属于独立安装包格式，不受本条影响。
+- 主题自己的 `static/` 是主题资源归属，不是系统公共静态资源的第二套实现；Installer 只使用自身可删除的 `install/static/`。
 - 选择器避免过度嵌套，不依赖脆弱 DOM 层级。
 - 正式业务样式文件头写中文主要职责与直接关联路径。
 - 主要样式区域使用中文“开始/结束”注释。

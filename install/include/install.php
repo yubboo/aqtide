@@ -16,14 +16,14 @@ function aq_install_version(string $root): string
     // ==================== 开始：版本读取 ====================
     $path = $root . '/config/config_global.php';
     if (!is_file($path)) {
-        return '0.1.54';
+        return '0.1.69';
     }
 
     $config = require $path;
 
     return is_array($config)
-        ? (string) ($config['app']['version'] ?? '0.1.54')
-        : '0.1.54';
+        ? (string) ($config['app']['version'] ?? '0.1.69')
+        : '0.1.69';
     // ==================== 结束：版本读取 ====================
 }
 
@@ -35,6 +35,37 @@ function aq_install_version(string $root): string
 function aq_install_web_base(): string
 {
     return '/install/';
+}
+
+/**
+ * 返回安装完成页使用的后台入口。
+ *
+ * Installer 不启动完整 Application，因此这里只读取产品默认配置和已存在的站点配置，
+ * 并复用后台入口相同的单段路径约束，避免完成页继续生成历史 /admin 地址。
+ */
+function aq_install_admin_url(?string $root = null): string
+{
+    $root = $root !== null ? rtrim($root, '/\\') : dirname(__DIR__, 2);
+    $entry = 'aq-admin';
+
+    foreach ([$root . '/config/config_global.php', $root . '/aq-config.php'] as $path) {
+        if (!is_file($path)) {
+            continue;
+        }
+
+        $config = require $path;
+        $candidate = is_array($config) ? ($config['admin']['entry'] ?? null) : null;
+        if (is_string($candidate) && $candidate !== '') {
+            $entry = $candidate;
+        }
+    }
+
+    $entry = trim($entry, '/');
+    if (preg_match('/^[a-z][a-z0-9-]{1,63}$/', $entry) !== 1) {
+        $entry = 'aq-admin';
+    }
+
+    return '/' . $entry;
 }
 
 /**

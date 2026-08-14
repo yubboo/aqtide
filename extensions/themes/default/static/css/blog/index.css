@@ -1,0 +1,7 @@
+/* AqTide 默认主题博客首页样式。 */
+
+/* ==================== 开始：博客页面 ==================== */
+.aq-blog { max-width: 900px; }
+/* Theme static source: static/css/blog/index.css */
+.aq-blog article { background: var(--aq-color-surface); border-radius: var(--aq-radius); padding: var(--aq-space-large); }
+/* ==================== 结束：博客页面 ==================== */

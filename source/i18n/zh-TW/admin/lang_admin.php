@@ -19,4 +19,12 @@ return [
     'login_invalid' => '帳號、密碼或管理員權限不正確。',
     'login_limited' => '登入嘗試過於頻繁，請稍後再試。',
     'login_csrf' => '請求驗證已失效，請重新整理頁面後再操作。',
+    'security_title' => '安全驗證',
+    'security_description' => '繼續管理員登入',
+    'security_message' => '安全入口已準備，點擊後繼續管理員登入',
+    'security_submit' => '進入登入',
+    'security_transition_message' => '正在驗證...',
+    'security_transition_status' => '正在準備管理員登入...',
+    'security_required' => '請先完成安全驗證。',
+    'security_limited' => '安全入口請求過於頻繁，請稍後再試。',
 ];

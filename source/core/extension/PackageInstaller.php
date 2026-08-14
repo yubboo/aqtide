@@ -148,6 +148,7 @@ final class PackageInstaller
             }
             if ($type === 'theme') {
                 self::scanThemePhp($zip);
+                self::assertThemeDescriptor($zip);
             }
             return $manifest;
         } finally {
@@ -201,6 +202,11 @@ final class PackageInstaller
             throw $exception;
         }
         $zip->close();
+
+        // AEC 包根 manifest.json 只负责包校验；激活后的主题目录只保留主题描述文件。
+        if ($type === 'theme') {
+            @unlink($staging . '/manifest.json');
+        }
 
         if (!is_dir($parent) && !mkdir($parent, 0775, true) && !is_dir($parent)) {
             $this->removeTree($staging);
@@ -259,6 +265,22 @@ final class PackageInstaller
             if (is_string($content) && (str_contains($content, '<?php') || str_contains($content, '<?='))) {
                 throw new RuntimeException('AEC Theme Package 禁止原生 PHP 标签：' . $name);
             }
+        }
+    }
+
+    private static function assertThemeDescriptor(ZipArchive $zip): void
+    {
+        $descriptors = [];
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $stat = $zip->statIndex($index);
+            $name = is_array($stat) ? str_replace('\\', '/', (string) ($stat['name'] ?? '')) : '';
+            if (preg_match('#^default_[A-Za-z0-9_-]+\.json$#', $name) === 1) {
+                $descriptors[] = $name;
+            }
+        }
+
+        if (count($descriptors) !== 1) {
+            throw new RuntimeException('AEC Theme Package 必须且只能包含一个 default_*.json 主题描述文件。');
         }
     }
 

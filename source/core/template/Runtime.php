@@ -8,6 +8,7 @@ use AqTide\Core\Event;
 use AqTide\Core\I18n;
 use AqTide\Core\Routing\Router;
 use AqTide\Core\Security\Csrf;
+use AqTide\Core\Theme\Assets as ThemeAssets;
 
 /**
  * AqTpl 运行时。
@@ -23,7 +24,9 @@ final class Runtime
         private readonly Asset $asset,
         private readonly Router $router,
         private readonly Event $event,
-        private readonly Csrf $csrf
+        private readonly Csrf $csrf,
+        private readonly ThemeAssets $themeAssets,
+        private readonly string $activeTheme
     ) {
     }
 
@@ -108,6 +111,23 @@ final class Runtime
     public function asset(string $path): string
     {
         return $this->asset->url($path);
+    }
+
+    public function themeCss(string $bundle): string
+    {
+        return $this->themeAssets->url('css', $bundle, $this->activeTheme);
+    }
+
+    public function themeJs(string $bundle): string
+    {
+        return $this->themeAssets->url('js', $bundle, $this->activeTheme);
+    }
+
+    public function themeStatic(string $path): string
+    {
+        [$type, $relative] = array_pad(explode('/', trim($path, '/'), 2), 2, '');
+
+        return $this->themeAssets->staticUrl($type, $relative, $this->activeTheme);
     }
 
     public function route(string $name): string

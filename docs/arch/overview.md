@@ -59,7 +59,7 @@ AqTpl 源 View 使用 `.php` 后缀但不执行原生 PHP。`{view}` 独立编�
 
 ## 主题
 
-主题使用 `manifest.json + views + fragments + units + presets`。当前主题缺少 View 时依次回退 Parent Theme 与 `default`。
+主题描述文件遵守 `default_*.json`：`default` 固定不变，`*` 由主题开发者自定义，标准示例为 `default_aqtide.json`；不得使用此前错误的 `{theme-id}_aqtide.json` 规则。系统提供 AqTpl 基础逻辑、导航、循环、权限判断和模板层级，默认主题具体页面模板直接位于 `extensions/themes/default/` 根目录，其他主题也在 `extensions/themes/{theme-id}/` 根目录覆盖同名模板；查找顺序为当前主题、父主题、默认主题，不再套 `templates/` 包装层。主题 CSS、JS、图片和字体源文件分别位于主题自己的 `static/css`、`static/js`、`static/images`、`static/fonts` 能力目录，编译缓存位于 `storage/cache/theme/css/`，不进入 `public/static/css/` 或 `data/cache/`。这里的命名规则仅针对主题描述文件，AEC 扩展包根目录的 `manifest.json` 属于独立的安装包格式，不与主题描述文件混用。
 
 
 ## i18n 归属

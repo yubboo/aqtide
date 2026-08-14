@@ -1,0 +1,41 @@
+/*
+ * AqTide 默认主题公共设计变量。
+ *
+ * 主题业务 CSS 只消费这里的稳定语义变量；后台可编辑变量接入 Settings
+ * Service 后，由主题资源编译器重新生成同一份编译缓存。
+ */
+
+/* ==================== 开始：默认主题设计变量 ==================== */
+:root {
+    /* Theme static source: static/css/common/variables.css */
+    --aq-color-primary-strong: #2458b4;
+    --aq-color-input: var(--aq-color-surface);
+    --aq-color-muted: #6b7280;
+    --aq-color-hover: #f8fafc;
+    --aq-color-hover-strong: #f1f5f9;
+    --aq-color-danger-bg: #fff1f2;
+    --aq-color-danger-border: #fecaca;
+    --aq-color-danger-text: #b42318;
+    --aq-border: #e6eaf0;
+    --aq-shadow: 0 10px 30px rgba(20, 32, 51, .08);
+    --aq-radius: var(--aq-radius-medium);
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --aq-color-primary: #9ebcff;
+    --aq-color-primary-strong: #6e91d8;
+    --aq-color-bg: #0b0d12;
+    --aq-color-surface: rgba(24, 26, 33, .86);
+    --aq-color-input: #181a21;
+    --aq-color-text: #f1f4fb;
+    --aq-color-muted: #a7afc1;
+    --aq-color-hover: rgba(255, 255, 255, .08);
+    --aq-color-hover-strong: rgba(255, 255, 255, .12);
+    --aq-color-danger-bg: #2a171c;
+    --aq-color-danger-border: #71333d;
+    --aq-color-danger-text: #ffb4c0;
+    --aq-border: rgba(255, 255, 255, .13);
+    --aq-shadow: 0 18px 42px rgba(0, 0, 0, .34);
+}
+/* ==================== 结束：默认主题设计变量 ==================== */

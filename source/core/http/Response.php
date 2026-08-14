@@ -21,6 +21,11 @@ final class Response
         return new self($html, $status);
     }
 
+    public static function text(string $content, int $status = 200, string $contentType = 'text/plain; charset=UTF-8'): self
+    {
+        return new self($content, $status, ['Content-Type' => $contentType]);
+    }
+
     public static function redirect(string $location, int $status = 302): self
     {
         if (str_contains($location, "\r") || str_contains($location, "\n")) {

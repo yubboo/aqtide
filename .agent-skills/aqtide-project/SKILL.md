@@ -116,6 +116,24 @@ description: AqTide 项目专用开发、调试、评审和双包发布 Skill。
 
 ## G. Bug 修复流程
 
+### P0：首帧稳定与认证门
+
+- 登录、安全验证、权限门和会话恢复必须先渲染稳定的中性壳层，禁止受保护页面与安全验证页互相闪现。
+- 固定首帧尺寸，异步状态使用占位、`visibility` 或 `opacity` 切换，不能用反复移除/插入布局的方式制造跳动。
+- 新增后台入口或路由守卫时，必须验证普通刷新、强制刷新、同标签恢复、凭证过期、新标签页和网络短暂失败。
+
+## F.1 主题、模板与 CSS 系统规则
+
+- 默认主题描述文件使用 `default_*.json`；`default` 固定不变，`*` 由主题开发者自定义，标准示例为 `default_aqtide.json`，不得使用通用 `manifest.json`。这里只约束主题描述文件；AEC 扩展包根目录的 `manifest.json` 属于独立安装包格式。
+- 系统提供 AqTpl 语法、导航、循环、分页、权限判断、模板层级和公共模板入口；默认主题的具体页面模板不复制到 `source/app/site/templates/`。
+- 默认主题直接维护 `extensions/themes/default/` 根目录模板；其他主题也直接在 `extensions/themes/{id}/` 根目录覆盖需要变化的同名模板，禁止额外创建 `templates/` 包装层。模板查找顺序为当前主题 -> 父主题 -> 默认主题，并且必须检查循环和路径越界。
+- 主题根目录按 `common/`、`site/`、`forum/`、`blog/`、`ai/`、`user/`、`error/`、`layouts/`、`units/`、`presets/`、`i18n/` 和 `static/` 分类；`static/` 内固定使用 `images/`、`fonts/`、`css/`、`js/`，CSS/JS 再按 `common/`、`site/`、`forum/`、`blog/`、`ai/`、`editor/` 等能力域分类，禁止无限平铺。
+- 主题 CSS 源文件不进入 `public/static/css/`；`public/static/css/` 只保留与主题无关的系统级 CSS 能力。主题 CSS、JS、图片和字体分别维护在主题 `static/{css,js,images,fonts}/`，主题 CSS 编译缓存统一进入 `storage/cache/theme/css/`，不得使用 `data/cache/`。
+- `storage/cache/template/` 继续保存 AqTpl 编译缓存；所有主题、模板和数据缓存均可重建，不得混入站点永久数据或 Secret。
+- 主题公共变量统一放在主题 `static/css/common/`，业务 CSS 只消费稳定语义变量；后台可编辑变量必须走 Settings Service / 数据库，保存后使主题 CSS 缓存失效并重新编译。
+- Vue Admin 与前台主题隔离：Admin 使用 `/admin/` 并构建到 `/public/static/admin/`，不得把后台 CSS 放进主题，也不得让前台主题 CSS 污染 Admin。
+- 主题迁移必须是替换而不是并行兼容：验证通过后移除旧 `manifest.json` 读取、旧 `views/` / `fragments/` 入口、旧主题 CSS 入口、`source/app/site/templates/` 默认页面副本和旧兼容 fallback；旧方案只能留在历史记录，后续新功能只能引用新结构。
+
 1. 先搜索 `/bug.md` 的现象、关键字、错误码、涉及文件。
 2. 如果有历史条目，先验证根因是否相同，不机械复制旧补丁。
 3. 定位真实根因，禁止通过删功能、关闭动画、吞异常、放宽权限来“让问题消失”。

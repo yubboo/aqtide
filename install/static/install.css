@@ -1,5 +1,5 @@
 /*
- * AqTide Installer 0.1.54 独立样式。
+ * AqTide Installer 0.1.69 独立样式。
  *
  * 设计目标：欢迎页极简、协议阅读明确、环境检测卡片化、操作位置稳定。
  * 安装完成删除 install/ 后，本文件会一起消失。
@@ -1806,7 +1806,10 @@ svg {
 }
 
 .connection-result[hidden] {
-    display: none;
+    display: block;
+    min-height: 52px;
+    visibility: hidden;
+    pointer-events: none;
 }
 
 .connection-result.is-pending {
@@ -2115,6 +2118,126 @@ svg {
     background: rgba(210, 69, 69, .10);
     font-size: 10px;
     font-weight: 800;
+}
+
+.database-test-status {
+    width: 84px;
+    min-width: 84px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 9px;
+    border: 1px solid rgba(119, 139, 166, .20);
+    border-radius: 999px;
+    background: rgba(248, 250, 253, .92);
+    color: #6d7888;
+    font-size: 10px;
+    font-weight: 720;
+    line-height: 1;
+    white-space: nowrap;
+    appearance: none;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+}
+
+.database-test-status[hidden] {
+    display: inline-flex;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.database-test-status__icon {
+    width: 16px;
+    height: 16px;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: rgba(119, 139, 166, .12);
+    font-size: 10px;
+    font-weight: 850;
+}
+
+.database-test-status [data-database-test-status-label] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.database-test-status.is-testing {
+    border-color: rgba(83, 126, 210, .20);
+    background: rgba(244, 248, 255, .94);
+    color: #5277b8;
+}
+
+.database-test-status.is-testing .database-test-status__icon {
+    background: rgba(83, 126, 210, .12);
+}
+
+.database-test-status.is-passed {
+    border-color: rgba(68, 172, 119, .24);
+    background: rgba(241, 252, 246, .94);
+    color: #2b8e5e;
+}
+
+.database-test-status.is-passed .database-test-status__icon {
+    background: rgba(68, 172, 119, .14);
+}
+
+.database-test-status.is-failed {
+    border-color: rgba(210, 69, 69, .20);
+    background: rgba(255, 246, 246, .94);
+    color: #b84242;
+}
+
+.database-test-status.is-failed .database-test-status__icon {
+    background: rgba(210, 69, 69, .12);
+}
+
+.database-test-status:disabled {
+    cursor: progress;
+}
+
+.database-test-modal__panel {
+    width: min(600px, 100%);
+    max-height: min(680px, calc(100svh - 48px));
+    overflow: auto;
+}
+
+.database-test-modal__heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.database-test-modal__heading .eyebrow {
+    display: block;
+    margin-bottom: 4px;
+}
+
+.database-test-modal__icon {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 13px;
+    background: rgba(68, 172, 119, .14);
+    color: #2b8e5e;
+    font-size: 17px;
+    font-weight: 850;
+}
+
+.database-test-modal.is-failed .database-test-modal__icon {
+    background: rgba(210, 69, 69, .12);
+    color: #b84242;
+}
+
+.database-test-modal .connection-result {
+    max-height: min(420px, calc(100svh - 220px));
+    margin-top: 18px;
+    overflow: auto;
 }
 
 .environment-refresh-button {
@@ -5650,7 +5773,7 @@ html.js.has-database-draft .install-progress[data-progress-step="4"] {
     transform: translateY(5px);
 }
 
-.transaction-activity__item[data-kind="table"] {
+.transaction-activity__item[data-status="success"] {
     background: rgba(241, 251, 246, .62);
 }
 
@@ -5667,10 +5790,11 @@ html.js.has-database-draft .install-progress[data-progress-step="4"] {
     font-weight: 850;
 }
 
-.transaction-activity__item[data-kind="table"] .transaction-activity__copy strong {
+.transaction-activity__item[data-status="success"] .transaction-activity__copy strong {
     color: #486e5b;
 }
 
+.transaction-activity__item[data-status="success"] .transaction-activity__copy small,
 .transaction-activity__table-success {
     color: #6d9480 !important;
 }
@@ -5782,8 +5906,8 @@ body[data-step="1"] .is-touch-device .welcome-shell {
     position: relative;
     z-index: 2;
     width: 100%;
-    min-height: 100svh;
-    height: 100svh;
+    min-height: 88svh;
+    height: 88svh;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto auto;
@@ -6007,7 +6131,7 @@ body[data-step="1"] .welcome-safety {
     align-items: center;
     justify-content: center;
     gap: 9px;
-    margin-top: 23px;
+    margin-top: 40px;
     padding: 9px 13px;
     border: 1px solid rgba(142, 177, 158, .14);
     border-radius: 999px;
@@ -6238,13 +6362,19 @@ body[data-step="1"] .welcome-clock__date {
     body[data-step="1"] .welcome-copy,
     body[data-step="1"] .is-touch-device .welcome-copy {
         position: relative;
-        top: -36px;
+        top: 50px;
+    }
+
+    body[data-step="1"] .welcome-clock,
+    body[data-step="1"] .is-touch-device .welcome-clock {
+        position: relative;
+        top: 50px;
     }
 
     body[data-step="1"] .welcome-overview,
     body[data-step="1"] .is-touch-device .welcome-overview {
         position: relative;
-        top: -56px;
+        top: -75px;
     }
 
     body[data-step="1"] .welcome-runtime,
@@ -6491,25 +6621,25 @@ body[data-step="1"] .welcome-clock__date {
 
 /* ==================== 开始：主题模式适配 ==================== */
 html[data-theme="dark"] body[data-step="1"] {
-    background: #0f151f;
+    background: #070707;
 }
 
 html[data-theme="dark"] body[data-step="1"] .welcome-page {
     background:
-        radial-gradient(circle at 50% 24%, var(--aq-theme-page-glow) 0 16%, rgba(26, 38, 54, .58) 34%, transparent 58%),
-        radial-gradient(ellipse 44% 48% at 8% 12%, rgba(57, 127, 190, .22), transparent 72%),
-        radial-gradient(ellipse 42% 48% at 92% 14%, rgba(105, 95, 183, .20), transparent 72%),
-        radial-gradient(ellipse 46% 44% at 88% 92%, rgba(165, 93, 151, .18), transparent 72%),
-        radial-gradient(ellipse 40% 42% at 12% 92%, rgba(57, 141, 132, .16), transparent 72%),
-        linear-gradient(135deg, var(--aq-theme-page-start) 0%, #121a26 42%, var(--aq-theme-page-end) 100%);
+        radial-gradient(circle at 50% 24%, var(--aq-theme-page-glow) 0 16%, rgba(42, 42, 42, .64) 34%, transparent 58%),
+        radial-gradient(ellipse 44% 48% at 8% 12%, rgba(255, 255, 255, .06), transparent 72%),
+        radial-gradient(ellipse 42% 48% at 92% 14%, rgba(255, 255, 255, .04), transparent 72%),
+        radial-gradient(ellipse 46% 44% at 88% 92%, rgba(255, 255, 255, .05), transparent 72%),
+        radial-gradient(ellipse 40% 42% at 12% 92%, rgba(255, 255, 255, .035), transparent 72%),
+        linear-gradient(135deg, var(--aq-theme-page-start) 0%, #0e0e0e 42%, var(--aq-theme-page-end) 100%);
 }
 
 html[data-theme="dark"] body[data-step="1"] .welcome-page::before {
-    background: radial-gradient(circle, rgba(73, 96, 131, .42), rgba(47, 77, 112, .18) 48%, transparent 70%);
+    background: radial-gradient(circle, rgba(255, 255, 255, .12), rgba(255, 255, 255, .04) 48%, transparent 70%);
 }
 
 html[data-theme="dark"] body[data-step="1"] .welcome-page::after {
-    background: radial-gradient(circle, rgba(86, 69, 111, .26), rgba(67, 48, 75, .18) 43%, transparent 70%);
+    background: radial-gradient(circle, rgba(255, 255, 255, .08), rgba(255, 255, 255, .03) 43%, transparent 70%);
 }
 
 html[data-theme="dark"] body[data-step="1"] .welcome-identity strong,
@@ -6532,8 +6662,8 @@ html[data-theme="dark"] body[data-step="1"] .welcome-copy h1 {
 }
 
 html[data-theme="dark"] body[data-step="1"] .welcome-kicker {
-    border-color: rgba(155, 188, 255, .22);
-    background: rgba(44, 66, 105, .44);
+    border-color: rgba(255, 255, 255, .18);
+    background: rgba(255, 255, 255, .06);
     color: var(--aq-theme-accent);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
 }
@@ -6553,7 +6683,7 @@ html[data-theme="dark"] body[data-step="1"] .welcome-capability {
 }
 
 html[data-theme="dark"] body[data-step="1"] .welcome-actions .button--hero {
-    color: #d8e6ff;
+    color: #e6e6e6;
 }
 
 html[data-theme="dark"] body[data-step="1"] .welcome-duration,
@@ -6564,22 +6694,22 @@ html[data-theme="dark"] body[data-step="1"] .welcome-clock__date {
 }
 
 html[data-theme="dark"] body[data-step="1"] .welcome-clock__time {
-    color: #e4efff;
+    color: #f0f0f0;
     text-shadow: 0 1px 0 rgba(0, 0, 0, .34);
 }
 
 html[data-theme="dark"] body[data-step="1"] .welcome-clock__meta {
-    color: #c5d2e5;
+    color: #c9c9c9;
 }
 
 html[data-theme="dark"] body[data-step="1"] .welcome-clock__date {
-    color: #aabbd4;
+    color: #aaaaaa;
 }
 
 html[data-theme="dark"] body[data-step="1"] .locale-menu--welcome .locale-menu__trigger {
     border-color: var(--aq-theme-border);
     background: var(--aq-theme-panel);
-    color: #d7e3f5;
+    color: #d6d6d6;
     box-shadow:
         0 12px 30px rgba(0, 0, 0, .24),
         inset 0 1px 0 rgba(255, 255, 255, .08);

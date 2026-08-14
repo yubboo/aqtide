@@ -1,5 +1,5 @@
 /**
- * AqTide Installer 0.1.54 独立脚本。
+ * AqTide Installer 0.1.69 独立脚本。
  *
  * 安装器采用 Progressive Enhancement：服务器端仍然可以完整提交与跳转，
  * 浏览器支持 Fetch / History API 时则在同一页面外壳内更新安装阶段，尽量做到无感刷新。
@@ -567,6 +567,7 @@
         initLicenseGate();
         initPasswordStrength();
         initReviewModal();
+        initDatabaseTestModal();
         initDeleteModal();
         initFinalInstall();
     }
@@ -1469,6 +1470,8 @@
         const mode = document.querySelector('#database-install-mode');
         const reinstallConfirm = document.querySelector('#database-reinstall-confirm');
 
+        closeDatabaseTestModal();
+        setDatabaseTestStatus('stale');
         if (mode instanceof HTMLInputElement) mode.value = 'fresh';
         if (reinstallConfirm instanceof HTMLInputElement) reinstallConfirm.value = '0';
         if (form instanceof HTMLFormElement) delete form.dataset.databaseProbe;
@@ -1482,6 +1485,47 @@
             const hasDriver = document.querySelector('input[name="db_driver"]:checked') instanceof HTMLInputElement;
             next.disabled = !(configurator.classList.contains('is-configuring') && hasDriver);
         }
+    }
+
+    function setDatabaseTestStatus(state) {
+        const status = document.querySelector('[data-database-test-status]');
+        const icon = status?.querySelector('[data-database-test-status-icon]');
+        const label = status?.querySelector('[data-database-test-status-label]');
+        if (!(status instanceof HTMLElement)
+            || !(icon instanceof HTMLElement)
+            || !(label instanceof HTMLElement)) {
+            return;
+        }
+
+        const messages = runtime.databaseTestStatus && typeof runtime.databaseTestStatus === 'object'
+            ? runtime.databaseTestStatus
+            : {};
+        const states = {
+            testing: { className: 'is-testing', icon: '…', label: messages.testing || 'Testing' },
+            passed: { className: 'is-passed', icon: '✓', label: messages.passed || 'Passed' },
+            failed: { className: 'is-failed', icon: '!', label: messages.failed || 'Not passed' },
+        };
+        const current = states[state];
+        if (!current) {
+            status.hidden = true;
+            status.disabled = false;
+            status.className = 'database-test-status';
+            status.removeAttribute('data-state');
+            status.removeAttribute('aria-label');
+            status.setAttribute('aria-expanded', 'false');
+            icon.textContent = '';
+            label.textContent = '';
+            return;
+        }
+
+        status.hidden = false;
+        status.disabled = state === 'testing';
+        status.className = `database-test-status ${current.className}`;
+        status.dataset.state = state;
+        status.setAttribute('aria-label', current.label);
+        status.setAttribute('aria-expanded', 'false');
+        icon.textContent = current.icon;
+        label.textContent = current.label;
     }
     // ==================== 结束：数据库类型选择与配置切换 ====================
 
@@ -1704,6 +1748,7 @@
 
     async function testDatabase(installForm, testButton, result) {
         if (!validateDatabaseTestFields(installForm)) {
+            setDatabaseTestStatus('failed');
             renderConnectionResult(
                 result,
                 'error',
@@ -1714,6 +1759,7 @@
 
         setButtonLoading(testButton, true, runtime.testing || '正在测试…');
         markDatabaseTestStale();
+        setDatabaseTestStatus('testing');
         clearDatabaseFieldErrors(installForm);
         renderConnectionResult(result, 'pending', runtime.testing || '正在连接数据库…');
 
@@ -1736,6 +1782,7 @@
 
             const data = await response.json();
             if (!response.ok || !data.ok) {
+                setDatabaseTestStatus('failed');
                 applyServerConnectionFieldErrors(installForm, data.fieldErrors || {});
                 renderConnectionResult(
                     result,
@@ -1746,9 +1793,11 @@
             }
 
             clearDatabaseFieldErrors(installForm);
+            setDatabaseTestStatus(data.safe ? 'passed' : 'failed');
             renderConnectionDetails(result, data);
         } catch (error) {
             // 网络 / 非 JSON 错误保持结果可见；禁止在显示错误后再次 markDatabaseTestStale() 把提示清空。
+            setDatabaseTestStatus('failed');
             renderConnectionResult(
                 result,
                 'error',
@@ -1794,6 +1843,96 @@
     });
 
     // ==================== 结束：数据库真实连接测试 ====================
+
+    // ==================== 开始：数据库检测详情弹窗 ====================
+    function closeDatabaseTestModal(restoreFocus = false) {
+        const modal = document.querySelector('#database-test-modal');
+        const trigger = document.querySelector('[data-database-test-status]');
+        if (!(modal instanceof HTMLElement)) {
+            return;
+        }
+
+        modal.classList.remove('is-visible');
+        modal.classList.remove('is-passed', 'is-failed');
+        modal.setAttribute('aria-hidden', 'true');
+        if (trigger instanceof HTMLElement) {
+            trigger.setAttribute('aria-expanded', 'false');
+        }
+        document.body.classList.remove('has-install-modal');
+        window.setTimeout(() => {
+            if (!modal.classList.contains('is-visible')) {
+                modal.hidden = true;
+            }
+        }, 180);
+
+        if (restoreFocus
+            && trigger instanceof HTMLButtonElement
+            && !trigger.hidden
+            && !trigger.disabled) {
+            trigger.focus();
+        }
+    }
+
+    function initDatabaseTestModal() {
+        const modal = document.querySelector('#database-test-modal');
+        const trigger = document.querySelector('[data-database-test-status]');
+        const icon = modal?.querySelector('[data-database-modal-icon]');
+        if (!(modal instanceof HTMLElement)
+            || !(trigger instanceof HTMLButtonElement)
+            || !(icon instanceof HTMLElement)) {
+            return;
+        }
+
+        const syncModalState = () => {
+            const state = trigger.dataset.state || '';
+            const passed = state === 'passed';
+            modal.classList.toggle('is-passed', passed);
+            modal.classList.toggle('is-failed', state === 'failed');
+            icon.textContent = passed ? '✓' : '!';
+        };
+
+        const openModal = () => {
+            if (trigger.hidden || trigger.disabled || !trigger.dataset.state) {
+                return;
+            }
+
+            syncModalState();
+            modal.hidden = false;
+            modal.setAttribute('aria-hidden', 'false');
+            trigger.setAttribute('aria-expanded', 'true');
+            document.body.classList.add('has-install-modal');
+            window.requestAnimationFrame(() => modal.classList.add('is-visible'));
+            window.setTimeout(() => modal.querySelector('button[data-database-modal-close]')?.focus(), 40);
+        };
+
+        trigger.addEventListener('click', openModal);
+        modal.querySelectorAll('[data-database-modal-close]').forEach((node) => {
+            node.addEventListener('click', () => closeDatabaseTestModal(true));
+        });
+        modal.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && modal.classList.contains('is-visible')) {
+                closeDatabaseTestModal(true);
+                return;
+            }
+            if (event.key !== 'Tab' || !modal.classList.contains('is-visible')) {
+                return;
+            }
+
+            const focusable = Array.from(modal.querySelectorAll('button:not([disabled])'))
+                .filter((node) => node instanceof HTMLButtonElement && !node.hidden);
+            if (focusable.length === 0) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        });
+    }
+    // ==================== 结束：数据库检测详情弹窗 ====================
 
     // ==================== 开始：安装二次确认弹窗 ====================
     function initReviewModal() {
@@ -2156,6 +2295,7 @@
         const item = document.createElement('li');
         item.className = 'transaction-activity__item is-entering';
         item.dataset.kind = String(task.kind || 'task');
+        item.dataset.status = String(task.status || (String(task.kind || '') === 'table' ? 'success' : 'running'));
 
         const marker = document.createElement('span');
         marker.className = 'transaction-activity__marker';
@@ -2275,6 +2415,12 @@
         if (Array.isArray(data.tasks)) renderTransactionTasks(data.tasks);
         runtime.csrfToken = data.csrf || runtime.csrfToken;
         const completionMessage = data.message || runtime.installComplete || 'AqTide 安装完成。';
+        const adminLink = finish.querySelector('[data-installation-admin]');
+        if (adminLink instanceof HTMLAnchorElement
+            && typeof data.admin === 'string'
+            && /^\/[a-z][a-z0-9-]{1,63}$/.test(data.admin)) {
+            adminLink.href = data.admin;
+        }
         const topProgress = document.querySelector('[data-install-progress]');
         if (topProgress instanceof HTMLElement) {
             applyInstallProgress(topProgress, 100, completionMessage, true);

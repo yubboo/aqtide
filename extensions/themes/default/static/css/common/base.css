@@ -1,0 +1,162 @@
+/*
+ * AqTide 默认主题全站基础组件。
+ */
+
+/* ==================== 开始：页面基础 ==================== */
+* { box-sizing: border-box; }
+/* Theme static source: static/css/common/base.css */
+html { color-scheme: light; }
+body {
+    margin: 0;
+    background: var(--aq-color-bg);
+    color: var(--aq-color-text);
+    font: var(--aq-font-base-size)/var(--aq-line-height) system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+a { color: inherit; text-decoration: none; }
+.aq-shell { width: min(var(--aq-layout-content-width), calc(100% - 32px)); margin: 0 auto; }
+.aq-header, .aq-footer { background: var(--aq-color-surface); border-bottom: 1px solid var(--aq-border); }
+.aq-header__inner { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.aq-brand { font-weight: 800; font-size: 20px; }
+.aq-nav { display: flex; align-items: center; gap: 20px; }
+.aq-nav__links { display: flex; flex-wrap: wrap; gap: 18px; }
+.aq-nav__links a { transition: color 160ms ease; }
+.aq-nav__links a:hover { color: var(--aq-color-primary); }
+/* ==================== 结束：页面基础 ==================== */
+
+/* ==================== 开始：用户头像与悬停菜单 ==================== */
+.aq-user-menu { position: relative; margin-left: 2px; }
+.aq-user-menu__trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 4px 8px 4px 4px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease;
+}
+.aq-user-menu__trigger:hover,
+.aq-user-menu__trigger:focus-visible { border-color: var(--aq-border); background: var(--aq-color-hover); outline: none; }
+.aq-user-menu__trigger--guest { padding-right: 10px; }
+.aq-user-avatar {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    flex: 0 0 32px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, var(--aq-color-primary), var(--aq-color-primary-strong));
+    color: #ffffff;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .25);
+}
+.aq-user-avatar svg { width: 20px; height: 20px; fill: currentColor; }
+.aq-user-avatar svg path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.aq-user-menu__name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aq-user-menu__panel {
+    position: absolute;
+    z-index: 20;
+    top: 100%;
+    right: -8px;
+    width: 224px;
+    padding-top: 10px;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-4px);
+    transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
+}
+.aq-user-menu:hover .aq-user-menu__panel,
+.aq-user-menu:focus-within .aq-user-menu__panel {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+}
+.aq-user-menu__panel-card {
+    overflow: hidden;
+    padding: 8px;
+    border: 1px solid var(--aq-border);
+    border-radius: var(--aq-radius);
+    background: var(--aq-color-surface);
+    box-shadow: var(--aq-shadow);
+}
+.aq-user-menu__identity { display: grid; gap: 1px; padding: 8px 10px 10px; border-bottom: 1px solid var(--aq-border); }
+.aq-user-menu__identity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aq-user-menu__identity span { color: var(--aq-color-muted); font-size: 13px; }
+.aq-user-menu__panel-card > a,
+.aq-user-menu__panel-card form > button {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.aq-user-menu__panel-card > a:hover,
+.aq-user-menu__panel-card > a:focus-visible,
+.aq-user-menu__panel-card form > button:hover,
+.aq-user-menu__panel-card form > button:focus-visible { background: var(--aq-color-hover-strong); color: var(--aq-color-primary); outline: none; }
+.aq-user-menu__admin-link { display: grid !important; gap: 1px; }
+.aq-user-menu__admin-link small { color: var(--aq-color-muted); font-size: 11px; font-weight: 500; }
+.aq-user-menu__admin-link:hover small,
+.aq-user-menu__admin-link:focus-visible small { color: currentColor; }
+.aq-user-menu__panel-card form { margin: 0; }
+/* ==================== 结束：用户头像与悬停菜单 ==================== */
+
+/* ==================== 开始：公共内容组件 ==================== */
+.aq-footer { margin-top: 48px; padding: 24px 0; border-top: 1px solid var(--aq-border); border-bottom: 0; color: var(--aq-color-muted); }
+.aq-page { padding: 40px 0; }
+.aq-hero { padding: 72px 0 38px; }
+.aq-hero h1 { margin: 8px 0; font-size: clamp(34px, 6vw, 64px); line-height: 1.08; }
+.aq-kicker { color: var(--aq-color-primary); font-weight: 700; letter-spacing: .08em; }
+.aq-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.aq-card { padding: 24px; background: var(--aq-color-surface); border: 1px solid var(--aq-border); border-radius: var(--aq-radius); box-shadow: var(--aq-shadow); }
+.aq-card h2 { margin-top: 0; }
+.aq-content { background: var(--aq-color-surface); border: 1px solid var(--aq-border); border-radius: var(--aq-radius); padding: 24px; }
+.aq-profile { max-width: 640px; }
+.aq-profile h1 { margin: 4px 0 22px; }
+.aq-profile__details { display: grid; gap: 12px; margin: 0 0 22px; }
+.aq-profile__details div { display: grid; grid-template-columns: 120px 1fr; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--aq-border); }
+.aq-profile__details dt { color: var(--aq-color-muted); }
+.aq-profile__details dd { margin: 0; overflow-wrap: anywhere; }
+.aq-profile__admin-link { display: inline-flex; padding: 8px 14px; border-radius: 8px; background: var(--aq-color-primary); color: #ffffff; font-weight: 700; }
+/* ==================== 结束：公共内容组件 ==================== */
+
+/* ==================== 开始：认证页面 ==================== */
+.aq-auth-page { display: grid; place-items: center; min-height: min(720px, calc(100vh - 180px)); }
+.aq-auth { width: min(100%, 460px); padding: 32px; background: var(--aq-color-surface); border: 1px solid var(--aq-border); border-radius: 20px; box-shadow: var(--aq-shadow); }
+.aq-auth__intro h1 { margin: 4px 0 8px; font-size: clamp(28px, 5vw, 40px); line-height: 1.15; }
+.aq-auth__intro p:last-child { margin: 0 0 24px; color: var(--aq-color-muted); }
+.aq-auth__form { display: grid; gap: 16px; }
+.aq-auth__form label { display: grid; gap: 6px; color: var(--aq-color-muted); font-size: 14px; font-weight: 650; }
+.aq-auth__form input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--aq-border); border-radius: var(--aq-radius-medium); background: var(--aq-color-input); color: var(--aq-color-text); font: inherit; outline: none; transition: border-color 160ms ease, box-shadow 160ms ease; }
+.aq-auth__form input:focus { border-color: var(--aq-color-primary); box-shadow: 0 0 0 3px rgba(22, 119, 255, .12); }
+.aq-auth__submit { min-height: 46px; margin-top: 4px; border: 0; border-radius: var(--aq-radius-medium); background: var(--aq-color-primary); color: #ffffff; font: inherit; font-weight: 750; cursor: pointer; }
+.aq-auth__submit:hover { filter: brightness(.96); }
+.aq-auth__error { margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--aq-color-danger-border); border-radius: var(--aq-radius-medium); background: var(--aq-color-danger-bg); color: var(--aq-color-danger-text); font-size: 14px; }
+.aq-auth__switch { margin: 0; color: var(--aq-color-muted); text-align: center; font-size: 14px; }
+.aq-auth__switch a { color: var(--aq-color-primary); font-weight: 700; }
+.aq-error { min-height: 100vh; display: grid; place-content: center; text-align: center; }
+/* ==================== 结束：认证页面 ==================== */
+
+/* ==================== 开始：响应式布局 ==================== */
+@media (max-width: 760px) {
+    .aq-grid { grid-template-columns: 1fr; }
+    .aq-header__inner { align-items: flex-start; flex-direction: column; padding: 16px 0; }
+    .aq-nav { width: 100%; justify-content: space-between; }
+    .aq-nav__links { gap: 12px; }
+    .aq-user-menu__name { display: none; }
+    .aq-user-menu__trigger--guest > span:last-child { display: none; }
+    .aq-profile__details div { grid-template-columns: 1fr; gap: 2px; }
+    .aq-auth { padding: 24px; }
+}
+/* ==================== 结束：响应式布局 ==================== */

@@ -242,7 +242,7 @@ function aq_install_checks(string $root): array
         'modules/notification/schema.php',
         'modules/search/Module.php',
         'modules/search/schema.php',
-        'extensions/themes/default/manifest.json',
+        'extensions/themes/default/default_aqtide.json',
         'modules/user/routes.php',
         'modules/user/src/UserService.php',
         'modules/blog/routes.php',
@@ -296,19 +296,8 @@ function aq_install_checks(string $root): array
 
     // ==================== 开始：公共前端资源检测 ====================
     $frontendFiles = [
-        'public/static/css/common.css',
-        'public/static/css/admin.css',
-        'public/static/css/blog.css',
-        'public/static/css/forum.css',
-        'public/static/css/ai.css',
-        'public/static/css/editor.css',
-        'public/static/js/common.js',
-        'public/static/js/admin.js',
-        'public/static/js/blog.js',
-        'public/static/js/forum.js',
-        'public/static/js/forum-post.js',
-        'public/static/js/ai.js',
-        'public/static/js/editor.js',
+        'public/static/admin/admin.css',
+        'public/static/admin/admin.js',
         'public/static/js/ajax.js',
         'public/static/js/upload.js',
     ];

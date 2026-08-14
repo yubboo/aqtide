@@ -23,16 +23,32 @@ final class AdminAccess
      */
     public function permissions(array $administrator): array
     {
-        if (!in_array($administrator['role'], ['super_administrator', 'administrator'], true)) {
+        $role = (string) ($administrator['role'] ?? '');
+        if (!in_array($role, ['super_administrator', 'administrator'], true)) {
             return [];
         }
 
-        return [
+        $permissions = [
             'admin.access',
             'dashboard.view',
             'settings.view',
             'settings.update',
+            // 后续用户、用户组和管理组模块沿用同一组能力标识。
+            'users.view',
+            'users.create',
+            'users.update',
+            'users.delete',
+            'groups.view',
+            'groups.update',
         ];
+
+        if ($role === 'super_administrator') {
+            $permissions[] = 'administrators.manage';
+            $permissions[] = 'permissions.manage';
+            $permissions[] = 'security.manage';
+        }
+
+        return $permissions;
     }
 
     /**

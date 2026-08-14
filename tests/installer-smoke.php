@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.54 Installer 非数据库 Smoke Test。
+ * AqTide 0.1.69 Installer 非数据库 Smoke Test。
  *
  * 本测试不依赖可用 MySQL 服务，只验证 Installer 的基础流程、
  * i18n、环境检测结构、数据库参数校验和配置原子写入边界。
@@ -20,7 +20,7 @@ require $root . '/install/include/config.php';
 $errors = [];
 
 // ==================== 开始：Installer 基础能力验证 ====================
-if (aq_install_version($root) !== '0.1.54') {
+if (aq_install_version($root) !== '0.1.69') {
     $errors[] = 'Installer 版本读取失败。';
 }
 
@@ -33,6 +33,21 @@ $checks = aq_install_checks($root);
 foreach (['runtime', 'required_extensions', 'optional_extensions', 'system_files', 'core_files', 'module_files', 'permissions', 'frontend_files', 'security'] as $group) {
     if (!isset($checks[$group]['rows']) || !is_array($checks[$group]['rows'])) {
         $errors[] = 'Installer 环境检测缺少分组：' . $group;
+    }
+}
+
+$frontendCheckNames = array_map(
+    static fn (array $row): string => (string) ($row['name'] ?? ''),
+    $checks['frontend_files']['rows'] ?? []
+);
+foreach (['public/static/admin/admin.css', 'public/static/admin/admin.js'] as $adminAsset) {
+    if (!in_array($adminAsset, $frontendCheckNames, true)) {
+        $errors[] = 'Installer 环境检测未纳入当前 Vue Admin 生产资源：' . $adminAsset;
+    }
+}
+foreach (['public/static/css/admin.css', 'public/static/js/admin.js'] as $legacyAdminAsset) {
+    if (in_array($legacyAdminAsset, $frontendCheckNames, true)) {
+        $errors[] = 'Installer 环境检测仍引用已迁移的旧后台资源：' . $legacyAdminAsset;
     }
 }
 

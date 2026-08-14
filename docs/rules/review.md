@@ -51,6 +51,13 @@
 - [ ] 中文注释说明职责与关键流程。
 - [ ] “开始/结束”注释成对。
 - [ ] 文件名与目录名能直接解释用途。
+- [ ] 默认主题描述文件符合 `default_*.json`：`default` 未被替换，`*` 为明确可读的自定义名称，未恢复主题级 `manifest.json`；AEC 包根目录的 `manifest.json` 仍按独立安装包规则检查。
+- [ ] 主题模板归属 `extensions/themes/{id}/` 根目录，CSS、JS、图片、字体分别归属 `extensions/themes/{id}/static/{css,js,images,fonts}/`，未错误放入 `public/static/`。
+- [ ] 主题 CSS 编译缓存位于 `storage/cache/theme/css/`，未出现 `data/cache/` 或把运行缓存提交为正式源码。
+- [ ] 主题公共变量集中在 `static/css/common/`，业务 CSS 未重复定义同一职责的全局变量；后台变量修改走 Settings Service / 数据库并触发缓存失效重编译。
+- [ ] Vue Admin 仍只使用 `/admin/` 与 `/public/static/admin/`，没有与前台主题 CSS 混用。
+- [ ] 系统官方模板、主题同名覆盖、父主题回退顺序和 AqTpl 编译依赖均有对应验证。
+- [ ] 主题迁移完成后旧 `manifest.json`、`views/` / `fragments/`、旧 CSS 入口和兼容 fallback 已从运行代码与正式包移除；没有新旧两套格式并行读取。
 - [ ] 完成后已检查实际 diff；没有与本次需求无关的文件、重复选择器、重复事件监听或整块重写。
 - [ ] 更新了版本记录；若仅修改开发规范/审核门槛且不改变产品行为，必须在开发者版本记录中明确注明“产品版本不变”。
 - [ ] 运行 `php tools/check-architecture.php` 通过。

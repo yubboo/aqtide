@@ -46,7 +46,7 @@ final class Console
     {
         fwrite(
             STDOUT,
-            'AqTide ' . $app->config()->get('app.version', '0.1.54') . PHP_EOL
+            'AqTide ' . $app->config()->get('app.version', '0.1.69') . PHP_EOL
         );
 
         return 0;
@@ -57,7 +57,7 @@ final class Console
         $app->boot();
         fwrite(STDOUT, "AqTide 状态：正常\n");
         fwrite(STDOUT, 'PHP：' . PHP_VERSION . PHP_EOL);
-        fwrite(STDOUT, '版本：' . $app->config()->get('app.version', '0.1.54') . PHP_EOL);
+        fwrite(STDOUT, '版本：' . $app->config()->get('app.version', '0.1.69') . PHP_EOL);
         fwrite(STDOUT, '数据库：' . $app->database()->driver() . PHP_EOL);
 
         return 0;
@@ -77,12 +77,12 @@ final class Console
         $app->boot();
         $count = 0;
         $theme = (string) $app->config()->get('theme.active', 'default');
-        $themeRoot = $app->root() . '/extensions/themes/' . $theme;
 
+        $themeRoot = $app->root() . '/extensions/themes/' . $theme;
         foreach ([
-            $themeRoot . '/views',
-            $themeRoot . '/fragments',
-        ] as $directory) {
+            [$themeRoot, ''],
+            [$themeRoot . '/units', 'units/'],
+        ] as [$directory, $prefix]) {
             if (!is_dir($directory)) {
                 continue;
             }
@@ -100,18 +100,24 @@ final class Console
                 }
 
                 $path = $file->getPathname();
-                if (str_contains($path, '/fragments/')) {
-                    $relative = substr($path, strlen($themeRoot) + 1, -4);
-                } else {
-                    $relative = substr($path, strlen($themeRoot . '/views/') , -4);
+                $relative = str_replace('\\', '/', substr($path, strlen($directory) + 1, -4));
+                if ($prefix === '' && in_array(strtok($relative, '/'), ['units', 'i18n'], true)) {
+                    continue;
                 }
 
-                $app->template()->render(str_replace('\\', '/', $relative), $app->publicContext());
+                $app->template()->render($prefix . $relative, $app->publicContext());
                 $count++;
             }
         }
 
-        fwrite(STDOUT, 'AqTpl 编译完成：' . $count . " 个 View。\n");
+        foreach (['common', 'forum', 'blog', 'ai', 'editor'] as $bundle) {
+            $app->themeAssets()->url('css', $bundle, $theme);
+        }
+        foreach (['common', 'forum', 'blog', 'ai', 'editor'] as $bundle) {
+            $app->themeAssets()->url('js', $bundle, $theme);
+        }
+
+        fwrite(STDOUT, 'AqTpl 与主题资源编译完成：' . $count . " 个 View。\n");
 
         return 0;
     }

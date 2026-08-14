@@ -618,11 +618,26 @@ $groupIcons = [
                                                 </div>
                                             </div>
 
-                                            <div class="connection-result" id="database-result" hidden aria-live="polite"></div>
                                         </section>
                                     </div>
                                 </div>
                             </form>
+                            <div class="install-confirm-modal database-test-modal" id="database-test-modal" hidden aria-hidden="true">
+                                <div class="install-confirm-modal__backdrop" data-database-modal-close></div>
+                                <section class="install-confirm-modal__panel database-test-modal__panel" role="dialog" aria-modal="true" aria-labelledby="database-test-title">
+                                    <div class="database-test-modal__heading">
+                                        <span class="database-test-modal__icon" data-database-modal-icon aria-hidden="true">i</span>
+                                        <div>
+                                            <span class="eyebrow"><?= $dblang['test_result_eyebrow'] ?></span>
+                                            <h2 id="database-test-title"><?= $dblang['test_result_title'] ?></h2>
+                                        </div>
+                                    </div>
+                                    <div class="connection-result" id="database-result" hidden aria-live="polite"></div>
+                                    <div class="install-confirm-modal__actions">
+                                        <button class="button button--ghost" type="button" data-database-modal-close><?= $dblang['test_result_close'] ?></button>
+                                    </div>
+                                </section>
+                            </div>
                             <!-- ==================== 结束：数据库配置 ==================== -->
 
                         <?php elseif ($step === 5): ?>
@@ -834,7 +849,7 @@ $groupIcons = [
                                     <div class="installation-finish__reminder"><?= $clang['finish_delete_description'] ?></div>
                                     <div class="installation-finish__actions">
                                         <a class="button button--secondary" href="/"><?= $clang['finish_enter_home'] ?></a>
-                                        <a class="button button--primary" href="/admin"><?= $clang['finish_enter_admin'] ?></a>
+                                        <a class="button button--primary" data-installation-admin href="<?= aq_install_escape(aq_install_admin_url()) ?>"><?= $clang['finish_enter_admin'] ?></a>
                                         <button class="button button--ghost" id="delete-installer" type="button"><?= $clang['finish_delete_installer'] ?></button>
                                     </div>
                                     <p class="installation-finish__cleanup-status" id="installer-cleanup-status" hidden></p>
@@ -945,6 +960,10 @@ $groupIcons = [
                                         <span><?= aq_install_escape($error) ?></span>
                                     </span>
                                 <?php endif; ?>
+                                <button class="database-test-status" data-database-test-status type="button" aria-live="polite" aria-haspopup="dialog" aria-expanded="false" aria-controls="database-test-modal" hidden>
+                                    <span class="database-test-status__icon" data-database-test-status-icon aria-hidden="true"></span>
+                                    <span data-database-test-status-label></span>
+                                </button>
                                 <button class="button button--ghost button--small" id="database-change" type="button"<?= $databaseDriver === '' ? ' hidden' : '' ?>><?= $dblang['choice_change'] ?></button>
                                 <button class="button button--secondary button--small" id="database-test" type="button"<?= $databaseDriver === '' ? ' hidden' : '' ?>>
                                     <span class="button__label"><?= $dblang['test'] ?></span>
@@ -993,6 +1012,11 @@ $groupIcons = [
             'cleanupFailed' => $clang['finish_cleanup_failed'],
             'testing' => $dblang['testing'],
             'testAgain' => $dblang['test_again'],
+            'databaseTestStatus' => [
+                'testing' => $dblang['test_status_testing'],
+                'passed' => $dblang['test_status_passed'],
+                'failed' => $dblang['test_status_failed'],
+            ],
             'installing' => $dblang['installing'],
             'networkError' => $dblang['network_error'],
             'installTimeout' => $dblang['install_timeout'],

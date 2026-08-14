@@ -219,6 +219,9 @@ vendor/     必须原样保留的第三方浏览器资源
 - 资源包按真实来源或能力创建一层稳定目录，例如 `fonts/alibaba/`、`fonts/fontawesome/`、`fonts/pixel-lcd-7/`；禁止带版本号目录和所有资源无限平铺。
 - 需要升级字体包时，保持稳定目录名，直接替换该字体包目录内的 CSS 与字体文件；页面统一入口不改，后续后台上传更新也写入同一稳定目录。
 - 新增、迁移或调用静态资源前，先检查既有目录职责、调用路径与生产 Web Root；不要为了本地电脑已安装字体绕过项目资源。
+- 主题模板归属 `extensions/themes/{id}/` 根目录功能目录；主题 CSS、脚本、图片和字体分别归属 `extensions/themes/{id}/static/css/`、`static/js/`、`static/images/`、`static/fonts/`，不得放入 `public/static/` 等系统公共资源目录，由主题引擎加载和编译。
+- 默认主题描述文件使用 `default_*.json`；`default` 固定不变，`*` 为可自定义部分，标准示例为 `default_aqtide.json`，不得改回通用 `manifest.json`。这条只针对主题描述文件；AEC 扩展包根目录的 `manifest.json` 是独立的安装包格式。
+- 主题 CSS 编译缓存统一进入 `storage/cache/theme/css/`；不得使用 `data/cache/`，不得把主题源文件或主题编译缓存当作系统 CSS 放入 `public/static/css/`。
 
 ## 11. 设置和后台入口
 
@@ -229,6 +232,12 @@ vendor/     必须原样保留的第三方浏览器资源
 - 当前历史代码仍有 `admin.entry` 配置漂移，后续碰到该逻辑时必须迁回 Settings Platform，禁止继续扩散。
 
 ## 12. 安全默认开启
+
+### P0 首帧稳定与认证门
+
+- 登录、安全验证、权限门和会话恢复必须先渲染稳定的中性壳层，禁止受保护页面与安全验证页互相闪现。
+- 固定首帧尺寸和背景层级；异步检测只能更新状态，不能通过反复移除/插入布局制造闪屏、抖动或跳位。
+- 新增后台入口、路由守卫、异步首屏数据或全局样式前，必须回归普通刷新、强制刷新、同标签恢复、凭证过期、新标签页和网络短暂失败。
 
 - 外部输入默认不可信；SQL 使用预处理；HTML 默认转义。
 - `member` 永远不能访问后台页面/Admin API。
@@ -260,3 +269,14 @@ vendor/     必须原样保留的第三方浏览器资源
 - Agent 执行步骤：更新 `/.agent-skills/aqtide-project/SKILL.md`。
 - 可以机器判断：更新现有 `tools/check-*.php`，优先增强已有检查器，不为一条小规则新建一堆脚本。
 - 不允许只在聊天里“记住”。
+
+## 15. 主题、模板与 CSS 系统规则
+
+- 系统负责 AqTpl 编译、导航/循环/分页/权限判断能力、模板层级和公共模板入口；这些是主题调用的系统能力，不把默认主题的具体页面模板复制到 `source/app/site/templates/`。
+- 默认主题的具体页面模板、公共模板和业务模板直接归属 `extensions/themes/default/` 根目录；其他主题也直接在 `extensions/themes/{id}/` 根目录按同名文件覆盖，查找顺序为当前主题、父主题、默认主题。不要在主题根目录再创建 `templates/` 包装层。
+- 主题根目录按 `common/`、`site/`、`forum/`、`blog/`、`ai/`、`user/`、`error/`、`layouts/`、`units/`、`presets/`、`i18n/` 和 `static/` 分类；`static/` 内固定使用 `images/`、`fonts/`、`css/`、`js/`，其中 `static/css/common`、`static/css/forum`、`static/css/blog`、`static/css/ai` 等目录按能力域组织，禁止主题资源无限平铺。
+- 主题描述文件遵守 `default_*.json` 规则，默认主题使用 `default_aqtide.json` 作为示例；`*` 可以由主题开发者自定义。
+- 主题 CSS 源文件只在主题目录内维护，主题 CSS 编译缓存只在 `storage/cache/theme/css/` 维护；`storage/cache/template/` 继续保存 AqTpl 编译结果。
+- 主题公共设计变量统一放在主题自己的 `static/css/common/`，业务 CSS 只消费稳定语义变量，不重复写死同一职责的颜色、间距、圆角、阴影和字体值；后台可编辑变量统一走 Settings Service / 数据库，保存后使主题 CSS 缓存失效并重新编译。
+- Vue Admin 是独立后台视觉系统，源代码在 `/admin/`、构建产物在 `/public/static/admin/`；后台 CSS 不进入前台主题，前台主题 CSS 也不进入 Admin。
+- 主题架构迁移必须以新方案替换旧方案；验证完成后删除旧 `manifest.json` 主题读取、旧 `views/` / `fragments/` 模板入口、旧主题 CSS 入口和兼容 fallback，不保留新旧两套运行时实现。旧方案只能留在 Git 历史、迁移说明和更新记录中；后续新功能只能使用新结构。

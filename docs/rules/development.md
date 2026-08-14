@@ -121,6 +121,16 @@ Installer 唯一例外：`/install/static/`，安装后可整体删除。
 
 禁止 Module / Core / App 私建第二套官方 static/assets。
 
+主题是前台表现扩展，不属于系统公共静态资源的平铺目录。主题模板留在 `extensions/themes/{id}/` 根目录的功能目录中；主题 CSS、JS、图片和字体分别归档到 `extensions/themes/{id}/static/css/`、`static/js/`、`static/images/`、`static/fonts/`，由 Theme Engine 按主题和父主题关系加载；`public/static/css/` 只允许真正与主题无关的系统级 CSS 能力。
+
+主题描述文件不使用 `manifest.json`。默认主题使用 `default_*.json`，`default` 固定不变，`*` 由主题开发者自定义，标准示例为 `default_aqtide.json`。AEC 扩展包根目录的 `manifest.json` 属于独立安装包格式，不与主题描述文件混用。
+
+系统提供官方站点模板和 AqTpl 基础语法，负责条件、循环、导航、分页、权限和公共片段；主题只覆盖需要修改的同名模板。模板查找顺序为当前主题 -> 父主题 -> 系统官方模板。
+
+主题编译 CSS 必须写入 `storage/cache/theme/css/`，不得写入 `data/cache/` 或 `public/static/css/`；`storage/cache/template/` 继续保存 AqTpl 编译缓存，所有运行缓存均可重建。
+主题公共设计变量统一维护在主题 `static/css/common/`；后台修改变量必须通过 Settings Service / 数据库并触发主题 CSS 缓存失效和重新编译。Vue Admin 仍只使用 `/admin/` 源码与 `/public/static/admin/` 构建产物，不与前台主题 CSS 混用。
+主题架构迁移完成后必须删除旧运行路径，不保留旧 `manifest.json` 读取、旧 `views/` / `fragments/` 入口或旧 CSS fallback；旧方案只能保留在历史说明中。兼容旧主题时使用一次性升级转换或明确失败提示，不建立双格式长期运行时。
+
 ### 7.1 `/public/static/` 职责与分类
 
 `/public/static/` 顶层禁止文件平铺，只允许以下公共资源分类目录：
@@ -219,6 +229,13 @@ Installer 普通步骤顶部唯一真实阶段进度、服务端首屏状态、�
 ### 首屏刷新稳定判定
 
 服务器已经知道的进度、选中、尺寸和状态必须第一帧直接正确；不得依赖 DOMContentLoaded 后再从默认值补到真实值。装饰动画可以保留，但不能让真实状态从错误位置重新播放到正确位置。
+
+### P0：前置校验与页面切换不得闪屏
+
+- 任何登录、安全验证、权限门或会话恢复流程，首帧必须渲染稳定的中性壳层；不能先显示将被拦截的业务页，再通过 JavaScript 跳转，也不能先显示安全验证页再自动跳回目标页。
+- 服务端知道的布局尺寸、背景层级、占位高度和初始状态必须直接输出；异步检测只能更新状态，不能让元素从 `display: none` 反复加入布局或让页面整体重新排版。
+- 同标签页恢复、凭证失效、新标签页和新窗口必须分别验证；验证桥接期间使用固定占位和 `visibility`/`opacity` 状态切换，禁止可见内容闪现、抖动或跳位。
+- 每次新增后台入口、认证门、路由守卫、异步首屏数据或全局样式前，必须先回归普通刷新、强制刷新、凭证有效、凭证过期、新标签页和网络短暂失败六种状态。
 
 ## 14. 性能默认要求
 

@@ -34,6 +34,7 @@ $requiredFiles = [
     'docs/rules/review.md',
     'docs/rules/version.md',
     'docs/rules/package.md',
+    'docs/rules/theme-system.md',
 ];
 foreach ($requiredFiles as $relative) {
     if (!is_file($root . '/' . $relative)) {
@@ -76,6 +77,7 @@ $principles = is_file($root . '/docs/rules/principles.md') ? (string) file_get_c
 $version = is_file($root . '/docs/rules/version.md') ? (string) file_get_contents($root . '/docs/rules/version.md') : '';
 $package = is_file($root . '/docs/rules/package.md') ? (string) file_get_contents($root . '/docs/rules/package.md') : '';
 $development = is_file($root . '/docs/rules/development.md') ? (string) file_get_contents($root . '/docs/rules/development.md') : '';
+$themeSystem = is_file($root . '/docs/rules/theme-system.md') ? (string) file_get_contents($root . '/docs/rules/theme-system.md') : '';
 
 // ==================== 开始：高频规则防漂移 ====================
 foreach (['避免重复', '单一职责', '高内聚', '低耦合', '开闭原则'] as $rule) {
@@ -132,6 +134,11 @@ foreach (['/public/static/', '字体公共引用入口固定为 `css/fonts/fonts
 foreach (['`/public/static/` 顶层禁止文件平铺', '完整字体包是唯一例外', '字体公共入口固定为 `css/fonts/fonts.css`'] as $rule) {
     if ($development !== '' && !str_contains($development, $rule)) {
         $errors[] = '开发规则缺少公共静态资源分类规则：' . $rule;
+    }
+}
+foreach (['default_*.json', 'default_aqtide.json', 'extensions/themes/{id}/', 'extensions/themes/{id}/static/', 'static/images/', 'static/fonts/', 'static/css/', 'static/js/', 'storage/cache/theme/css/', 'data/cache/', 'static/css/common/', '替换旧方案', '旧方案只允许保留在 Git 历史', '禁止新旧两套主题格式同时读取'] as $rule) {
+    if ($themeSystem !== '' && !str_contains($themeSystem, $rule)) {
+        $errors[] = '主题系统规则缺少关键边界：' . $rule;
     }
 }
 // ==================== 结束：高频规则防漂移 ====================

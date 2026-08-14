@@ -10,13 +10,14 @@ $app = require $root . '/app.php';
 $app->boot();
 
 $theme = (string) $app->config()->get('theme.active', 'default');
-$themeRoot = $root . '/extensions/themes/' . $theme;
 $targets = [];
 $errors = [];
 
-// ==================== 开始：收集 View ====================
-foreach (['views', 'fragments', 'units'] as $area) {
-    $directory = $themeRoot . '/' . $area;
+// ==================== 开始：收集活动主题根目录模板与单位 ====================
+foreach ([
+    [$root . '/extensions/themes/' . $theme, ''],
+    [$root . '/extensions/themes/' . $theme . '/units', 'units/'],
+] as [$directory, $prefix]) {
     if (!is_dir($directory)) {
         continue;
     }
@@ -30,16 +31,19 @@ foreach (['views', 'fragments', 'units'] as $area) {
             continue;
         }
 
-        if ($area === 'views') {
-            $logical = substr($file->getPathname(), strlen($directory) + 1, -4);
-        } else {
-            $logical = $area . '/' . substr($file->getPathname(), strlen($directory) + 1, -4);
+        $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($directory) + 1, -4));
+        if ($prefix === '' && in_array(strtok($relative, '/'), ['units', 'i18n'], true)) {
+            continue;
         }
+
+        $logical = $prefix . $relative;
 
         $targets[] = str_replace('\\', '/', $logical);
     }
 }
-// ==================== 结束：收集 View ====================
+// ==================== 结束：收集活动主题根目录模板与单位 ====================
+
+$targets = array_values(array_unique($targets));
 
 // ==================== 开始：逐个编译执行 ====================
 foreach ($targets as $logical) {

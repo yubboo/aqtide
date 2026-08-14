@@ -37,6 +37,7 @@ async function login(loginName, password) {
 }
 
 async function logout() {
+    // Account logout ends the admin session, not this tab's short-lived entry trust.
     apply(await adminApi.logout(state.csrf));
 }
 

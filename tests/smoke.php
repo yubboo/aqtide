@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.54 最小可运行 Smoke Test。
+ * AqTide 0.1.69 最小可运行 Smoke Test。
  */
 
 $root = dirname(__DIR__);
@@ -12,7 +12,7 @@ $app->boot();
 $errors = [];
 
 // ==================== 开始：Application 基础验证 ====================
-if ($app->config()->get('app.version') !== '0.1.54') {
+if ($app->config()->get('app.version') !== '0.1.69') {
     $errors[] = 'Application 版本读取失败。';
 }
 
@@ -38,8 +38,8 @@ if (!str_contains($html, 'AqTide')) {
     $errors[] = 'AqTpl 首页渲染失败。';
 }
 
-if (!str_contains($html, '/static/css/common.css?v=0.1.54')) {
-    $errors[] = 'Asset 版本 URL 输出失败。';
+if (!preg_match('#/__aqtide/theme/default/css/common\.css\?v=[a-f0-9]{64}#', $html)) {
+    $errors[] = '主题 CSS 编译资源 URL 输出失败。';
 }
 // ==================== 结束：AqTpl 首页渲染 ====================
 

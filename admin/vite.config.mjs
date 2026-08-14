@@ -30,9 +30,12 @@ export default defineConfig(({ mode }) => {
             emptyOutDir: true,
             cssCodeSplit: false,
             rollupOptions: {
-                input: 'src/main.js',
+                input: {
+                    admin: 'src/main.js',
+                    entry: 'src/security-entry.js',
+                },
                 output: {
-                    entryFileNames: 'admin.js',
+                    entryFileNames: (chunk) => chunk.name === 'entry' ? 'entry.js' : 'admin.js',
                     assetFileNames: (asset) => asset.name?.endsWith('.css') ? 'admin.css' : 'assets/[name]-[hash][extname]',
                 },
             },

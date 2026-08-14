@@ -10,6 +10,7 @@ declare(strict_types=1);
  * @var \AqTide\Core\Asset $asset
  * @var string $apiBase
  * @var string $entryPath
+ * @var string $securityPath
  * @var string $locale
  * @var string $siteName
  * @var string $siteVersion
@@ -29,14 +30,14 @@ $escape = static fn (string $value): string => htmlspecialchars(
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <title><?= $escape($title) ?> · <?= $escape($siteName) ?></title>
-    <link rel="stylesheet" href="<?= $escape($asset->url('css/common.css')) ?>">
     <link rel="stylesheet" href="<?= $escape($asset->url('admin/admin.css')) ?>">
 </head>
 <body class="aq-admin-spa-body">
     <!-- Vue 从 data 属性读取当前实例入口，支持 aq-config.php 自定义后台路径。 -->
-    <div id="aq-admin-app" class="aq-admin-loading" aria-live="polite"
+    <div id="aq-admin-app" class="aq-admin-root aq-admin-loading" aria-live="polite"
          data-admin-entry="<?= $escape($entryPath) ?>"
          data-admin-api-base="<?= $escape($apiBase) ?>"
+         data-admin-security-path="<?= $escape($securityPath) ?>"
          data-admin-version="<?= $escape($siteVersion) ?>">
         正在加载管理后台…
     </div>

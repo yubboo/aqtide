@@ -1,0 +1,6 @@
+/* AqTide 默认主题编辑器适配样式。 */
+
+/* ==================== 开始：编辑区域 ==================== */
+.aq-editor { min-height: 240px; padding: var(--aq-space-medium); background: var(--aq-color-surface); border: 1px solid var(--aq-border); border-radius: var(--aq-radius-medium); }
+/* Theme static source: static/css/editor/index.css */
+/* ==================== 结束：编辑区域 ==================== */

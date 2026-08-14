@@ -35,6 +35,7 @@ $checks = [
     '后台认证与 Dashboard' => $root . '/tests/admin-auth.php',
     'Smoke Test' => $root . '/tests/smoke.php',
     '安全测试' => $root . '/tests/template-security.php',
+    '主题系统迁移' => $root . '/tests/theme-system.php',
 ];
 
 $failed = false;

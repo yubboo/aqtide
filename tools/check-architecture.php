@@ -190,6 +190,70 @@ foreach ($officialTemplateRoots as $templateRoot) {
 }
 // ==================== 结束：官方模板外链资源边界 ====================
 
+// ==================== 开始：主题新运行结构 ====================
+$defaultThemeRoot = $root . '/extensions/themes/default';
+$themeDescriptors = glob($defaultThemeRoot . '/default_*.json') ?: [];
+if (count($themeDescriptors) !== 1) {
+    $errors[] = '默认主题必须且只能有一个 default_*.json 描述文件。';
+}
+foreach (['images', 'fonts', 'css', 'js'] as $themeStaticDirectory) {
+    if (!is_dir($defaultThemeRoot . '/static/' . $themeStaticDirectory)) {
+        $errors[] = '默认主题缺少 static/' . $themeStaticDirectory . '/ 资源目录。';
+    }
+}
+foreach (['css', 'js'] as $legacyThemeResourceDirectory) {
+    $directory = $defaultThemeRoot . '/' . $legacyThemeResourceDirectory;
+    if (!is_dir($directory)) {
+        continue;
+    }
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($iterator as $file) {
+        if ($file->isFile()) {
+            $errors[] = '默认主题资源不得继续放在根目录 /' . $legacyThemeResourceDirectory . '/：/'
+                . str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
+            break;
+        }
+    }
+}
+if (is_file($defaultThemeRoot . '/manifest.json')) {
+    $errors[] = '主题目录禁止保留 manifest.json；AEC 包 manifest 只存在于安装包根。';
+}
+foreach (['views', 'fragments'] as $legacyThemeDirectory) {
+    $directory = $defaultThemeRoot . '/' . $legacyThemeDirectory;
+    if (!is_dir($directory)) {
+        continue;
+    }
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($iterator as $file) {
+        if ($file->isFile()) {
+            $errors[] = '默认主题仍有旧模板运行文件：/' . str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
+            break;
+        }
+    }
+}
+foreach (['common.css', 'blog.css', 'forum.css', 'ai.css', 'editor.css'] as $legacyThemeCss) {
+    if (is_file($root . '/public/static/css/' . $legacyThemeCss)) {
+        $errors[] = '主题 CSS 不得回到 /public/static/css/：' . $legacyThemeCss;
+    }
+}
+if (is_dir($root . '/source/app/site/templates')) {
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($root . '/source/app/site/templates', FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($iterator as $file) {
+        if ($file->isFile()) {
+            $errors[] = '默认前台模板不得继续放在 /source/app/site/templates/，请归属活动主题：/'
+                . str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
+            break;
+        }
+    }
+}
+// ==================== 结束：主题新运行结构 ====================
+
 // ==================== 开始：Installer i18n 唯一目录 ====================
 foreach (['languages', 'lang', 'i18n'] as $forbiddenInstallerLanguageDirectory) {
     if (is_dir($root . '/install/' . $forbiddenInstallerLanguageDirectory)) {

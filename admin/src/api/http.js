@@ -1,4 +1,5 @@
 import { adminRuntime } from '../config/runtime';
+import { ENTRY_HEADER, clearEntryToken, getEntryToken } from '../security/entry';
 
 /**
  * 管理后台同源 API 客户端：凭 Cookie 会话认证，统一处理 JSON、CSRF 和业务错误。
@@ -9,6 +10,8 @@ export async function request(path, { method = 'GET', body, csrf = '' } = {}) {
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },
     };
+    const entryToken = getEntryToken();
+    if (entryToken !== '') options.headers[ENTRY_HEADER] = entryToken;
 
     if (body !== undefined) {
         const parameters = new URLSearchParams();
@@ -38,6 +41,10 @@ export async function request(path, { method = 'GET', body, csrf = '' } = {}) {
     }
 
     if (!response.ok) {
+        if (payload.error === 'security_required') {
+            clearEntryToken();
+            window.location.replace(adminRuntime.securityPath);
+        }
         const error = new Error(payload.message || '请求未能完成。');
         error.status = response.status;
         error.payload = payload;

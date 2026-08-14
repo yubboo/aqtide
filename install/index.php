@@ -663,7 +663,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'message' => $dblang['install_stage_steps_complete'],
                     'tasks' => $activity,
                     'home' => '/',
-                    'admin' => '/admin',
+                    'admin' => aq_install_admin_url($root),
                     'cleanup' => '/install/cleanup',
                     'csrf' => $csrf,
                 ]);
@@ -676,7 +676,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'message' => $dblang['install_stage_steps_complete'],
                     'tasks' => $activity,
                     'home' => '/',
-                    'admin' => '/admin',
+                    'admin' => aq_install_admin_url($root),
                     'cleanup' => '/install/cleanup',
                     'csrf' => $csrf,
                 ]);

@@ -37,10 +37,41 @@ final class UserService
         // ==================== 开始：用户登录标识查询 ====================
         $table = $this->database->adapter()->quote($this->database->prefix() . 'users');
         $sql = "SELECT id,username,email,password_hash,role,status,created_at,updated_at "
-            . "FROM {$table} WHERE username = :login OR email = :login LIMIT 1";
+            . "FROM {$table} WHERE username = :username OR email = :email LIMIT 1";
 
-        return $this->database->query()->first($sql, [':login' => $login]);
+        return $this->database->query()->first($sql, [
+            ':username' => $login,
+            ':email' => $login,
+        ]);
         // ==================== 结束：用户登录标识查询 ====================
+    }
+
+    /**
+     * 创建普通前台用户。
+     *
+     * 这里故意没有接收 role 参数；注册流程不能让外部输入决定权限角色。
+     * 管理员只能由安装首账号或受保护的后台用户管理流程产生。
+     */
+    public function createMember(string $username, string $email, string $passwordHash): ?array
+    {
+        $table = $this->database->adapter()->quote($this->database->prefix() . 'users');
+        $now = date('Y-m-d H:i:s');
+        $this->database->query()->execute(
+            "INSERT INTO {$table} "
+            . "(username,email,password_hash,role,status,created_at,updated_at) "
+            . "VALUES (:username,:email,:password_hash,:role,:status,:created_at,:updated_at)",
+            [
+                ':username' => $username,
+                ':email' => $email,
+                ':password_hash' => $passwordHash,
+                ':role' => 'member',
+                ':status' => 'active',
+                ':created_at' => $now,
+                ':updated_at' => $now,
+            ]
+        );
+
+        return $this->findByLogin($username);
     }
 
     /**

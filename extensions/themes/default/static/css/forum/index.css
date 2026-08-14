@@ -1,0 +1,9 @@
+/* AqTide 默认主题论坛首页与帖子公共样式。 */
+
+/* ==================== 开始：论坛页面 ==================== */
+.aq-forum, .aq-thread { max-width: 1000px; }
+/* Theme static source: static/css/forum/index.css */
+.aq-thread .aq-meta { display: flex; gap: var(--aq-space-small); color: var(--aq-color-muted); margin-bottom: var(--aq-space-medium); }
+.aq-replies { display: grid; gap: 12px; margin-top: 24px; }
+.aq-post { padding: 18px; background: var(--aq-color-surface); border: 1px solid var(--aq-border); border-radius: var(--aq-radius-medium); }
+/* ==================== 结束：论坛页面 ==================== */

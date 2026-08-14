@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace AqTide\Core;
 
 use AqTide\App\Admin\Admin;
-use AqTide\App\Admin\AdminAuth;
 use AqTide\App\Api\Api;
 use AqTide\App\Site\Site;
 use AqTide\Core\Cache\Cache as CacheContract;
@@ -17,6 +16,7 @@ use AqTide\Core\Identity\Identity;
 use AqTide\Core\Extension\ModuleManager;
 use AqTide\Core\Extension\StoreClient;
 use AqTide\Core\Extension\PackageInstaller;
+use AqTide\Core\Extension\ThemeManager;
 use AqTide\Core\Http\Kernel;
 use AqTide\Core\Http\Request;
 use AqTide\Core\Routing\Router;
@@ -29,6 +29,7 @@ use AqTide\Core\Template\Compiler;
 use AqTide\Core\Template\Loader;
 use AqTide\Core\Template\Runtime as TemplateRuntime;
 use AqTide\Core\Template\Template;
+use AqTide\Core\Theme\Assets as ThemeAssets;
 use Throwable;
 
 /**
@@ -46,6 +47,8 @@ final class Application
     private Template $template;
     private I18n $i18n;
     private Asset $asset;
+    private ThemeManager $themes;
+    private ThemeAssets $themeAssets;
     private Session $session;
     private Csrf $csrf;
     private bool $booted = false;
@@ -69,12 +72,21 @@ final class Application
             (string) $this->config->get('app.fallback_locale', 'en-US')
         );
         $this->asset = new Asset(
-            (string) $this->config->get('app.version', '0.1.54')
+            (string) $this->config->get('app.version', '0.1.69')
         );
 
+        $activeTheme = (string) $this->config->get('theme.active', 'default');
+        $this->themes = new ThemeManager($root);
+        $this->themeAssets = new ThemeAssets(
+            $this->themes,
+            $root . '/storage/cache/theme',
+            (string) $this->config->get('app.version', '0.1.69'),
+            (bool) $this->config->get('app.debug', false)
+        );
         $loader = new Loader(
             $root,
-            (string) $this->config->get('theme.active', 'default')
+            $activeTheme,
+            $this->themes
         );
         $compiler = new Compiler($loader);
         $templateCache = new TemplateCache(
@@ -88,7 +100,9 @@ final class Application
             $this->asset,
             $this->router,
             $this->event,
-            $this->csrf
+            $this->csrf,
+            $this->themeAssets,
+            $activeTheme
         );
         $this->template = new Template(
             $loader,
@@ -104,6 +118,8 @@ final class Application
         $this->container->set(Event::class, $this->event);
         $this->container->set(I18n::class, $this->i18n);
         $this->container->set(Asset::class, $this->asset);
+        $this->container->set(ThemeManager::class, $this->themes);
+        $this->container->set(ThemeAssets::class, $this->themeAssets);
         $this->container->set(Session::class, $this->session);
         $this->container->set(Csrf::class, $this->csrf);
         $this->container->set(Template::class, $this->template);
@@ -372,6 +388,16 @@ final class Application
         return $this->asset;
     }
 
+    public function themes(): ThemeManager
+    {
+        return $this->themes;
+    }
+
+    public function themeAssets(): ThemeAssets
+    {
+        return $this->themeAssets;
+    }
+
     public function template(): Template
     {
         return $this->template;
@@ -384,27 +410,23 @@ final class Application
      */
     public function publicContext(array $page = []): array
     {
-        // 已登录的后台用户同时是前台当前用户；主题只得到经过验证的最小公开资料。
-        $currentUser = (new AdminAuth($this))->currentAdministrator();
-        $loggedIn = $currentUser !== null;
         $siteSettings = $this->siteSettings();
 
-        return [
+        $context = [
             'site' => [
                 'name' => $siteSettings['site.name'] ?? (string) $this->config->get('app.name', 'AqTide'),
                 'url' => $siteSettings['site.url'] ?? (string) $this->config->get('site.url', ''),
-                'version' => (string) $this->config->get('app.version', '0.1.54'),
+                'version' => (string) $this->config->get('app.version', '0.1.69'),
             ],
             'user' => [
-                'logged_in' => $loggedIn,
-                'name' => $loggedIn ? $currentUser['username'] : '',
-                'email' => $loggedIn ? $currentUser['email'] : '',
-                'role' => $loggedIn ? $currentUser['role'] : '',
-                'role_label' => $loggedIn
-                    ? $this->i18n()->text('user.role.' . $currentUser['role'])
-                    : '',
-                'can_access_admin' => $loggedIn,
-                'can_reply' => $loggedIn,
+                'logged_in' => false,
+                'name' => '',
+                'email' => '',
+                'role' => '',
+                'role_label' => '',
+                'can_access_admin' => false,
+                'can_reply' => false,
+                'logout_route' => 'user.logout',
             ],
             'locale' => [
                 'code' => $this->i18n->locale(),
@@ -414,6 +436,15 @@ final class Application
                 'id' => (string) $this->config->get('theme.active', 'default'),
             ],
         ];
+
+        // 模块可以在 Core 已建立的最小上下文上补充自己的登录态；主题不直接读取模块服务。
+        foreach ($this->events()->dispatch('public.context', $context) as $extension) {
+            if (is_array($extension)) {
+                $context = $extension;
+            }
+        }
+
+        return $context;
     }
 
     private function applyPersistedLocale(): void
