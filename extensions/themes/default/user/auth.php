@@ -1,4 +1,4 @@
-{layout layouts/site}
+{layout layouts/auth}
 
 {section title}
 {if $page.auth_mode == 'register'}{text user.auth.register_title}{else}{text user.auth.login_title}{/if} - {$site.name}
@@ -6,6 +6,9 @@
 
 {section content}
 <section class="aq-page aq-auth-page">
+    <a class="aq-auth-top-link" href="{if $page.auth_mode == 'register'}{route user.login}{else}{route user.register}{/if}">
+        {if $page.auth_mode == 'register'}{text user.auth.login}{else}{text user.auth.register}{/if}
+    </a>
     <div class="aq-auth">
         <div class="aq-auth__intro">
             <p class="aq-kicker">AqTide</p>
@@ -27,7 +30,7 @@
             {csrf}
             <label>
                 <span>{text user.auth.username}</span>
-                <input type="text" name="username" value="{$page.auth_username}" autocomplete="username" maxlength="64" required>
+                <input type="text" name="username" value="{$page.auth_username}" autocomplete="username" minlength="2" maxlength="64" required>
             </label>
             <label>
                 <span>{text user.auth.email}</span>
@@ -62,5 +65,3 @@
     </div>
 </section>
 {/section}
-
-

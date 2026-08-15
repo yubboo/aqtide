@@ -192,6 +192,52 @@ APP ─────► Public API
 - APP 与网站 Theme 完全独立，不建立 App Theme。
 - Settings / Permission / Public API 都是平台能力，业务不得各写一套。
 
+### 10.2 新功能归属判断（长期固定）
+
+以后新增功能先按“能力归属”定位目录，不按文件大小、个人习惯或页面入口决定。功能可以同时涉及多个层，但每一层只放自己的职责：
+
+| 问题 | 归属 | 允许内容 |
+| --- | --- | --- |
+| 是否是多个业务都能复用的平台能力？ | `source/core/` | Database、Router、Cache、Session、CSRF、Security、i18n、Template、Settings、Permission、Queue、Extension 等稳定基础设施 |
+| 是否是具体业务实体、业务流程或业务数据？ | `modules/{id}/` | User、Forum、Blog、AI、Media、Search、Notification 的 Service、Schema、业务路由、事件和业务规则 |
+| 是否只是把请求接到平台或业务？ | `source/app/` | `site/admin/api/console` 的入口注册、Context 组装、API 编排和响应适配；不在此处复制业务 Service |
+| 是否只改变页面结构、视觉、交互表现或主题资源？ | `extensions/themes/{id}/` | AqTpl 模板、layouts、公共头尾、CSS、JS、图片、字体、主题语言和 presets；不得查库或执行业务逻辑 |
+| 是否是后台页面交互？ | `/admin/` + `source/app/admin/` | Vue 页面、状态和请求放 `/admin/`；接口、服务端校验和 Permission 放 PHP，不把安全判断交给 Vue |
+| 是否是可选的第三方能力？ | `extensions/plugins/{id}/` | 通过 Public API、Event、Hook、Contract 接入；不得覆盖 Core、Module 或主题核心文件 |
+
+固定判断顺序：
+
+1. 先问“它是不是具体业务？”是则进入 `modules/`，不要先放 Core。
+2. 再问“它是否被多个业务共同使用且不包含 Forum/Blog/AI 等业务概念？”只有是才进入 Core。
+3. 页面样式、HTML、图片、字体和主题交互进入 Theme；Theme 只消费服务端提供的安全 Context、路由、语言和主题 API。
+4. 后台页面进入 Vue Admin；真实数据、业务规则、权限和审计仍在服务端。
+5. 站长可编辑值进入 Settings Platform；Theme 只读取设置结果，Module/Plugin 不直接操作设置表。
+
+禁止的错放方式：
+
+- 不在 Theme 中查询数据库、读取 Container、调用 Service 或判断敏感权限。
+- 不在 Core 中写 Forum、Blog、AI、帖子、文章、积分等业务规则。
+- 不在 Vue 中实现最终权限、价格、角色、发布或安全校验。
+- 不在 `source/app/`、`source/core/` 或 Module 私建第二套前台主题静态资源目录。
+- 不因“暂时只有一个页面使用”就把业务代码放 Core；判断标准是职责是否平台化、是否跨业务复用。
+
+### 10.3 换主题不丢能力（长期硬规则）
+
+AqTide 的核心能力由 `source/core/` 平台基础设施和 `modules/` 官方业务模块共同组成。认证与用户能力必须在 `modules/user/`，博客在 `modules/blog/`，论坛在 `modules/forum/`，AI 在 `modules/ai/`；主题只能负责 Discuz 式页面表现、模板、布局、样式和交互。更换主题后，登录注册、博客、论坛和 AI 不能消失或失效；如果换主题就没有业务能力，说明实现放错了层。
+
+以后新增业务必须先放入对应 Module，由 `source/app/` 负责入口编排，由 Theme 消费安全 Context、路由、语言和 Theme API 进行展示。插件只能通过 Public API、Event、Hook、Contract 在这些能力之上扩展，禁止把 Blog、Forum、AI、认证的主实现复制到主题或插件里，也禁止主题直接查库、调用业务 Service 或执行最终权限判断。
+
+典型组合：
+
+```text
+新增帖子功能：modules/forum/ 负责数据与流程
+             source/app/site/ 负责入口编排
+             extensions/themes/{id}/forum/ 负责页面表现
+             admin/src/ + source/app/admin/ 负责后台管理界面与接口
+```
+
+每次开工前必须在开发记录或任务说明中写清：允许修改项、冻结项、功能归属目录、跨层调用方向和验证方式。
+
 ## 10. AqTide 固定技术方向
 
 - 自研轻量 PHP 架构，不迁移到 Laravel / Hyperf。
@@ -280,3 +326,12 @@ vendor/     必须原样保留的第三方浏览器资源
 - 主题公共设计变量统一放在主题自己的 `static/css/common/`，业务 CSS 只消费稳定语义变量，不重复写死同一职责的颜色、间距、圆角、阴影和字体值；后台可编辑变量统一走 Settings Service / 数据库，保存后使主题 CSS 缓存失效并重新编译。
 - Vue Admin 是独立后台视觉系统，源代码在 `/admin/`、构建产物在 `/public/static/admin/`；后台 CSS 不进入前台主题，前台主题 CSS 也不进入 Admin。
 - 主题架构迁移必须以新方案替换旧方案；验证完成后删除旧 `manifest.json` 主题读取、旧 `views/` / `fragments/` 模板入口、旧主题 CSS 入口和兼容 fallback，不保留新旧两套运行时实现。旧方案只能留在 Git 历史、迁移说明和更新记录中；后续新功能只能使用新结构。
+
+### 15.1 主题模板语法与 AqUnit（长期硬规则）
+
+- AqTide 主题始终采用 Discuz 风格的“模板语法 + HTML + CSS + JS”开发方式：主题负责页面结构、视觉样式和浏览器交互，核心业务不写进主题。即使模板文件使用 `.php` 后缀，也只能使用 AqTpl 和标记语言，禁止原生 PHP。
+- AqTpl 使用自己的安全白名单语法，保留布局/区块、条件、循环、语言、命名路由、主题资源、Hook/Area、CSRF 和安全变量输出；`{view xxx}` 是独立 View，`{template xxx}` 是可读的模板引用，`{embedview xxx}` 是编译期内嵌，`{unit common/xxx}` 是主题组件调用。同时支持 HTML 注释式 `<!--{if ...}-->`、`<!--{loop ...}-->`，让 HTML 结构保持可读。普通 HTML、class、静态文案和 CSS/JS 仍然直接写，不要求标签化；动态属性使用 `{$item[url]}` 或 `{$item.url}` 并自动转义。
+- `{unit common/xxx}` 固定调用当前主题链中的 `units/common/xxx.php`。Unit 编译期展开、继承安全 Context、允许有限嵌套，并由 Core 统一做路径边界、循环引用、原生 PHP 和输出转义检查。Unit 不查数据库、不访问 Container、不调用业务 Service、不实现权限/认证/发布等业务规则。
+- Discuz 源码和模板包只作为目录组织、公共模板和组件调用的参考；不复制 `eval`、任意 PHP 表达式或历史兼容指令。新增模板指令必须有真实、重复、可测试的表现需求，优先使用 AqUnit，禁止为了“像 Discuz”把 AqTpl 复杂化。
+- 默认主题必须完整演示公共头尾、站点、博客、论坛、AI、用户、错误页、列表/卡片/状态组件和响应式资源；默认主题是模板开发参考，不是 Blog/Forum/AI/User 能力的实现位置。换主题后这些核心能力必须继续存在。
+- 如果插件或主题需要扩展表现，使用 Theme API、Public API、Event、Hook 或 Contract；需要新增模板能力时修改 Core 编译器和测试，不在单个主题里私建第二套组件引擎。

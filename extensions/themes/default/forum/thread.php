@@ -15,13 +15,11 @@
     {hook forum.thread.after}
 
     <section class="aq-replies">
-        {each $posts as $post}
+        <!--{loop $posts as $post}-->
             {view forum/post-item}
         {empty}
             <p>{text forum.reply.empty}</p>
-        {/each}
+        <!--{/loop}-->
     </section>
 </section>
 {/section}
-
-

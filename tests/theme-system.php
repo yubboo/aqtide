@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.69 主题、模板覆盖与编译资源回归测试。
+ * AqTide 0.1.85 主题、模板覆盖与编译资源回归测试。
  *
  * 主要职责：
  * - 验证 default_*.json、默认主题模板和主题资源的新运行边界。
@@ -55,6 +55,19 @@ if (!is_file($root . '/extensions/themes/default/layouts/site.php')
 if (!str_contains($html, '/__aqtide/theme/default/css/common.css?v=')
     || !str_contains($html, '/__aqtide/theme/default/js/common.js?v=')) {
     $errors[] = '默认主题模板没有使用新的主题 CSS/JS 资源标签。';
+}
+$commonCss = $app->themeAssets()->response('css', 'common', 'default')->content();
+if (!str_contains($commonCss, '.aq-user-menu__panel-card')
+    || !str_contains($commonCss, 'color: var(--aq-color-text)')) {
+    $errors[] = '用户下拉菜单没有使用白底可读文字颜色。';
+}
+if (!is_file($root . '/extensions/themes/default/static/images/auth-background.jpg')
+    || !str_contains($commonCss, '/__aqtide/theme/default/static/images/auth-background.jpg')) {
+    $errors[] = '前台认证页缺少主题背景图片或 CSS 资源引用。';
+}
+if (!is_file($root . '/extensions/themes/default/static/images/home-hero.jpg')
+    || !str_contains($html, 'static/images/home-hero.jpg')) {
+    $errors[] = '首页大屏主题背景图片或模板引用缺失。';
 }
 
 foreach (['images', 'fonts', 'css', 'js'] as $staticDirectory) {

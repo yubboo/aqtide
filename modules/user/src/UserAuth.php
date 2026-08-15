@@ -5,6 +5,7 @@ namespace AqTide\Modules\User;
 
 use AqTide\Core\Application;
 use AqTide\Core\Http\Request;
+use AqTide\Core\Security\Validator;
 use Throwable;
 
 /**
@@ -27,8 +28,11 @@ final class UserAuth
 
     private const DUMMY_PASSWORD_HASH = '$2y$12$qRs4.yMVfoBTXQZyzr1RweL2bO56Vp.DgkRmpja9Obl/jo5feJkx.';
 
+    private readonly Validator $validator;
+
     public function __construct(private readonly Application $app)
     {
+        $this->validator = new Validator();
     }
 
     /**
@@ -85,10 +89,10 @@ final class UserAuth
     ): array {
         $username = trim($username);
         $email = trim($email);
-        if (preg_match('/^[\p{L}\p{N}_-]{3,64}$/u', $username) !== 1) {
+        if (preg_match('/^[\p{L}\p{N}_-]{2,64}$/u', $username) !== 1) {
             return ['ok' => false, 'error' => 'username_invalid'];
         }
-        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email, 'UTF-8') > 191) {
+        if (!$this->validator->email($email)) {
             return ['ok' => false, 'error' => 'email_invalid'];
         }
         if ($password === '' || mb_strlen($password, 'UTF-8') < 8 || mb_strlen($password, 'UTF-8') > 128) {

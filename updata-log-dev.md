@@ -1,6 +1,304 @@
 <!-- 文件说明：AqTide 开发包专用详细更新日志；记录每版本具体文件、路径、实现和验证。 -->
 # AqTide 开发详细更新日志
 
+## 0.1.85 — 注册邮箱合法性校验
+
+- `/source/core/security/Validator.php`：统一实现邮箱长度、本地部分、空白字符、连续点、域名标签、顶级域名和 QQ 数字邮箱规则；不硬编码邮箱服务商白名单。
+- `/modules/user/src/UserAuth.php`：前台注册调用 Core Validator，服务端拒绝 `11@qq.com` 等不合规邮箱，避免只依赖浏览器 `type=email`。
+- `/source/function/function_validate.php`：公共邮箱验证函数改为复用 Core Validator，避免重复实现。
+- `/source/i18n/zh-CN/user/lang_auth_error.php`、`en-US`、`zh-TW`：同步合法邮箱错误提示。
+- `/tests/admin-auth.php`：增加 `11@qq.com` 注册拒绝和不写入用户数据的回归测试。
+- `/bug.md`：记录前台注册邮箱格式校验过宽的问题及排查提示。
+
+### 验证
+
+- `php tests/admin-auth.php`
+- `php tools/check-template.php`
+- `php tools/check-architecture.php`
+- `php tools/check-project-rules.php`
+- `php -l source/core/security/Validator.php`
+- `php -l modules/user/src/UserAuth.php`
+- 合法/非法邮箱样例校验
+
+### 未解决技术债
+
+- 当前校验只能判断地址格式和域名结构，不能证明邮箱确实属于注册者；邮箱验证码确认应作为后续 Notification 能力接入。
+
+## 0.1.84 — Discuz 风格混合模板与 AqUnit
+
+- `/source/core/template/Compiler.php`：
+  - 支持 HTML 注释式 `<!--{if ...}-->`、`<!--{loop ...}-->`，让模板保留原生 HTML 结构。
+  - `{template xxx}` 作为可读的公共模板引用，`{lang xxx}` 作为 `{text xxx}` 的语言标签别名，`{hook/name}` 作为 Hook 标签别名。
+  - 循环正式使用 `{loop ...}`；`each` 仅保留为旧 AqTpl 模板兼容别名。
+  - 复用模板统一支持 `{unit common/xxx}`，编译期加载 `units/common/xxx.php`，沿用依赖记录、嵌套上限、循环引用和原生 PHP 禁止检查。
+- `/source/core/template/Runtime.php`：安全读取 `{$item.url}`、`{$item[url]}`、`{$item['url']}` 和数字索引，仍然禁止动态代码和方法调用。
+- `/extensions/themes/default/layouts/site.php`：公共头尾改用 `<!--{template ...}-->`，示范 Discuz 风格模板引用。
+- `/extensions/themes/default/common/header.php`：公共导航改用 `<!--{unit common/navigation}-->`。
+- `/extensions/themes/default/units/common/navigation.php`：新增可复用导航与用户菜单 Unit，并用 HTML 注释式条件展示混合模板结构。
+- `/extensions/themes/default/site/index.php`、`forum/thread.php`：循环统一改为 HTML 注释式 `loop`。
+- `/docs/rules/theme-system.md`、`/docs/rules/code.md`、`/docs/rules/development.md`、`/docs/arch/overview.md`、`/AGENTS.md`、`/.agent-skills/aqtide-project/SKILL.md`：写入模板表现边界、AqUnit 规则、Discuz 参考范围和“不要复杂化”的长期约束。
+- `/tests/template-security.php`：增加非空 `loop` 列表回归验证。
+- 版本递增到 `0.1.84`。
+
+### 验证
+
+- `php tests/template-security.php`
+- `php tests/theme-system.php`
+- `php tools/check-template.php`
+- `php tools/check-architecture.php`
+- `php tools/check-project-rules.php`
+- `git diff --check`
+
+## 0.1.83 — 安全验证页独立底部与居中修复
+
+- `/source/app/admin/views/security.php`：安全入口仅保留公共头部，不再输出公共 Footer。
+- `/source/app/admin/Admin.php`：移除安全页公共 Footer 的渲染和传递，避免无效主题片段参与后台安全入口。
+- `/admin/src/assets/styles/admin.css`：安全页由三行网格改为头部 + 内容两行布局，移除验证卡片负上偏移，让内容区在剩余视口中居中。
+- `/public/static/admin/admin.css`：通过 Vite 重新生成后台生产样式。
+- `/tests/admin-auth.php`：回归验证安全页保留公共头部但不包含公共 Footer。
+- 版本递增到 `0.1.83`。
+
+### 验证
+
+- `npm run build`（`admin/`）
+- `php tests/admin-auth.php`
+- `php tests/theme-system.php`
+- `php tests/smoke.php`
+- `php tools/check-template.php`
+- `php tools/check-architecture.php`
+- `php tools/check-project-rules.php`
+- `git diff --check`
+
+## 0.1.82 — 首页用户下拉菜单文字对比度修复
+
+- `/extensions/themes/default/static/css/common/base.css`：为用户菜单白色面板设置主题正文颜色，并让面板链接显式使用正文颜色，避免首页透明导航的白色文字规则向下继承。
+- `/tests/theme-system.php`：增加用户菜单面板文字颜色回归断言。
+- 版本递增到 `0.1.82`，让主题 CSS 编译缓存自然失效。
+
+### 验证
+
+- `php tests/theme-system.php`
+- `php tests/smoke.php`
+- `php tools/check-template.php`
+- `php tools/check-architecture.php`
+- `php tools/check-project-rules.php`
+- `git diff --check`
+
+## 0.1.81 — 注册用户名中文与长度规则
+
+- `/modules/user/src/UserAuth.php`：前台注册用户名 Unicode 规则调整为 2-64 个字符，继续允许 Unicode 字母、数字、下划线和短横线，因此中文可以直接注册。
+- `/extensions/themes/default/user/auth.php`：注册用户名输入框增加 `minlength="2"`，让浏览器约束与服务端一致。
+- `/source/i18n/{zh-CN,en-US,zh-TW}/user/lang_auth_error.php`：同步更新用户名错误提示。
+- `/tests/admin-auth.php`：增加单字符中文拒绝、双字符中文注册成功和登录后用户中心回显回归测试。
+- 版本递增到 `0.1.81`，让主题和模板编译缓存自然失效。
+
+### 验证
+
+- `php tests/admin-auth.php`
+- `php tests/theme-system.php`
+- `php tests/smoke.php`
+- `php tools/check-template.php`
+- `php tools/check-architecture.php`
+- `php tools/check-project-rules.php`
+
+## 0.1.80 — 登录注册页滚动修复
+
+- `/extensions/themes/default/static/css/common/base.css`：认证页面使用 `100svh` 固定高度和 `overflow: hidden`，认证内容区与底部栏采用固定视口布局。
+- 同文件增加矮屏桌面与移动端紧凑表单规则，注册页不再因四个输入项把文档撑出滚动高度。
+- 版本递增到 `0.1.80`，让认证主题 CSS 编译缓存自然失效。
+
+### 验证
+
+- 浏览器检查登录页和注册页：页面不产生纵向滚动。
+- `php tests/theme-system.php`
+- `php tests/smoke.php`
+- `php tools/check-template.php`
+
+## 0.1.79 — 首页大屏文档高度修复
+
+- `/extensions/themes/default/static/css/site/index.css`：为 `.aq-home__content` 增加 `min-height: 100svh`，解决大屏空数据状态下页面总高度不足、锚点无法滚到内容区顶部的问题。
+- 这是页面高度根因修复；`site.js` 的精确锚点滚动继续保留。
+- 版本递增到 `0.1.79`，让主题 CSS 编译缓存自然失效。
+
+### 验证
+
+- 2560×1285 浏览器复现：修复前最大滚动位置不足，Hero 残留约 `347px`；修复后内容区可以对齐到 `top=0px`。
+- `php tests/theme-system.php`
+- `php tests/smoke.php`
+- `php tools/check-template.php`
+- `php tools/check-architecture.php`
+
+## 0.1.78 — 首页锚点滚动对齐修复
+
+- `/extensions/themes/default/site/index.php`：加载首页专属 `site` JavaScript 资源。
+- `/extensions/themes/default/static/js/site/site.js`：拦截首页“向下查看更多”锚点，按内容区真实坐标滚动，避免浏览器保留 Hero 底部。
+- 版本递增到 `0.1.78`，让主题脚本编译缓存自然失效。
+
+### 验证
+
+- 本地浏览器复现并检查：`#aq-home-content` 滚动后内容区 `top` 对齐视口 `0px`。
+- `php tests/theme-system.php`
+- `php tests/smoke.php`
+- `php tools/check-template.php`
+
+## 0.1.77 — Teek 风格首页首屏校正
+
+- `/extensions/themes/default/site/index.php`：Hero 改为站点名、语言包胶囊文案和下箭头结构，博客/论坛门户保留在首屏之后。
+- `/extensions/themes/default/static/css/site/index.css`：首页公共头部改为全宽透明叠加导航，Hero 改为 `100svh` 全屏背景和居中内容，补充移动端同构样式。
+- 版本递增到 `0.1.77`，让主题模板和 CSS 编译缓存自然失效。
+
+### 验证
+
+- 浏览器现场检查 Teek：Hero 约 `727px`，导航固定叠加在首屏，中心内容为站点名、胶囊文案和下箭头。
+- 本地浏览器桌面/移动端：首页无横向溢出，Hero 全宽，博客和论坛数据仍由 App/Module 聚合。
+- `php tests/theme-system.php`
+- `php tests/smoke.php`
+- `php tools/check-template.php`
+- `php tools/check-architecture.php`
+
+## 0.1.76 — 首页大屏全宽修复
+
+- `/extensions/themes/default/layouts/site.php`：首页使用独立的全宽主容器，博客、论坛等普通页面继续使用 `.aq-shell`。
+- `/extensions/themes/default/static/css/site/index.css`：修复 Hero 外层宽度、标题比例、水平居中和滚动提示位置。
+- 版本递增到 `0.1.76`，让生产主题编译缓存自然失效，避免旧 CSS 覆盖修复后的首页。
+
+### 验证
+
+- 浏览器 2560px：Hero 左边界为 0、宽度覆盖可视区域、标题单行、无横向溢出。
+- 浏览器 390px：Hero 全宽、标题可读、内容无横向溢出。
+- `php tests/theme-system.php`
+- `php tests/smoke.php`
+- `php tools/check-architecture.php`
+- `php tools/check-project-rules.php`
+
+## 0.1.75 — 内容门户首页
+
+- `/modules/blog/src/BlogService.php`：增加已发布文章读取、作者关联和纯文本摘要整理。
+- `/modules/forum/src/ForumService.php`：增加论坛精选主题读取，按回复量、浏览量和最近活跃度排序；暂时沿用现有 Schema，不新增人工精选字段。
+- `/modules/blog/Module.php`、`/modules/forum/Module.php`：注册模块服务到统一容器。
+- `/source/app/site/Site.php`：仅在首页路由聚合博客文章和论坛主题，数据库异常或表未安装时返回稳定空状态。
+- `/extensions/themes/default/site/index.php`：改为大屏 Hero、博客文章卡片、论坛主题列表、账户/AI 侧栏和扩展区域；主题只消费安全 Context。
+- `/extensions/themes/default/layouts/site.php`、`/extensions/themes/default/static/css/site/index.css`：增加首页专属头部状态、真实背景图片、门户层级和响应式布局。
+- `/extensions/themes/default/static/images/home-hero.jpg`：从 `H:/images/lgbg/01.jpg` 引入首页大屏背景。
+- 三套站点语言包：补充查看全部、空状态、回复数和 AI 侧栏文案。
+
+### 验证
+
+- `php tests/theme-system.php`
+- `php tests/smoke.php`
+- 首页路由 200 响应、主题背景资源和无数据空状态检查。
+- 待完成：全量 Audit、浏览器桌面/移动端视觉回归、0.1.75 dev/release 双包。
+
+## 0.1.74 — 首页门户视觉优化
+
+- `/extensions/themes/default/site/index.php`：新增首页独立资源入口、品牌首屏、探索入口、博客/论坛/AI 卡片、账户行动区和 `site.home.main` 扩展位。
+- `/extensions/themes/default/static/css/site/index.css`：新增首页专属响应式 CSS，包含首屏层级、装饰轨道、模块卡片、账户渐变区和移动端断点；首页业务样式不再继续堆入公共基础样式。
+- `/source/i18n/zh-CN/site/lang_site.php`、`/source/i18n/zh-TW/site/lang_site.php`、`/source/i18n/en-US/site/lang_site.php`：新增首页文案语言键。
+- `/config/config_global.php`、`/admin/package.json`、`/admin/package-lock.json`、安装器/运行时版本 fallback、README、LICENSE、部署文档和主题描述：同步版本 `0.1.74`。
+
+### 验证
+
+- `php tools/check-template.php`
+- `php tools/check-i18n.php`
+- `php tools/check-source.php`
+- `php tools/check-architecture.php`
+- `php tools/check-project-rules.php`
+- `git diff --check`
+- 浏览器验证首页首屏、入口卡片、语言包文案和移动端断点。
+
+## 0.1.73 — 全站彩虹滚动条
+
+- `/extensions/themes/default/static/css/common/variables.css`、`/extensions/themes/default/static/css/common/base.css`：新增主题滚动条颜色变量和全局彩虹轨道/滑块规则，覆盖页面及主题内部滚动容器。
+- `/admin/src/assets/styles/admin.css`：新增后台独立彩虹滚动条规则，兼容浅色/深色后台主题。
+- `/public/static/admin/admin.css`：重新生成后台生产 CSS 构建产物。
+- `/install/static/install.css`：新增 Installer 彩虹滚动条规则，移除内容区、许可文档和安装明细的隐藏滚动条样式。
+- `/AGENTS.md`、`/docs/rules/development.md`、`/docs/arch/overview.md`、`/.agent-skills/aqtide-project/SKILL.md`：新增 Core/App/Module/Theme/Admin/Plugin/Settings 功能归属判断、典型组合、禁止错放方式和开工前检查要求。
+- `/config/config_global.php`、`/admin/package.json`、`/admin/package-lock.json`、安装器/运行时版本 fallback、README、LICENSE、部署文档和主题描述：同步版本 `0.1.73`。
+
+### 验证
+
+- `npm run build`
+- `php tests/admin-settings.php`
+- `php tests/admin-auth.php`
+- `php tests/theme-system.php`
+- `php tools/check-template.php`
+- `php tools/check-source.php`
+- `php tools/check-architecture.php`
+- `php tools/check-project-rules.php`
+- `php tests/smoke.php`
+- `git diff --check`
+- `php tools/audit.php`（已知安装状态保护、PHP 8.5 弃用提示和 Installer 样式告警）
+- `tools/package-dev.ps1 -Version 0.1.73`
+- `tools/package-release.ps1 -Version 0.1.73`
+
+## 0.1.72 — 认证页底部双侧链接与可配置跳转
+
+- `/extensions/themes/default/layouts/auth.php`：在认证专用布局底部新增左侧站点名称首页链接和右侧语言包链接，继续不引入公共头部/底部。
+- `/extensions/themes/default/static/css/common/base.css`：新增固定底部半透明链接栏，并为认证内容预留底部空间和移动端间距。
+- `/source/core/setting/Settings.php`：新增 `site.auth_footer_url` 受控设置，校验站内路径及 HTTP/HTTPS 地址，拒绝脚本协议。
+- `/source/core/Application.php`：将认证页右侧链接地址作为只读主题上下文暴露。
+- `/source/app/admin/Admin.php`、`/source/i18n/*/admin/lang_setting.php`：让右侧链接地址可在后台设置页查看和保存，并补齐三种语言说明。
+- `/source/i18n/*/site/lang_site.php`：新增认证页右侧文案语言键。
+- `/tests/admin-settings.php`、`/tests/admin-auth.php`：增加设置保存、上下文、危险链接拒绝和认证底部双侧链接回归断言。
+- `/config/config_global.php`、`/admin/package.json`、`/admin/package-lock.json`、安装器/运行时版本 fallback、README、LICENSE、部署文档和主题描述：同步版本 `0.1.72`。
+
+### 验证
+
+- `php tests/admin-settings.php`
+- `php tests/admin-auth.php`
+- `php tests/theme-system.php`
+- `php tools/check-template.php`
+- `php tools/check-source.php`
+- `php tools/check-architecture.php`
+- `php tools/check-project-rules.php`
+- `php tests/smoke.php`
+- `git diff --check`
+- `php tools/audit.php`（已知安装状态保护、PHP 8.5 弃用提示和 Installer 样式告警仍存在）
+- `tools/package-dev.ps1 -Version 0.1.72`
+- `tools/package-release.ps1 -Version 0.1.72`
+
+## 0.1.71 — 前台认证页独立布局与背景优化
+
+- `/extensions/themes/default/layouts/auth.php`：新增认证专用布局，只输出认证页所需 HTML、主题 CSS/JS 和钩子，不调用 `common/header.php`、`common/footer.php`。
+- `/extensions/themes/default/user/auth.php`：登录/注册页切换到认证布局，并保留原有 AqTpl 表单 action、CSRF 字段、角色提示和页面互链。
+- `/extensions/themes/default/static/images/auth-background.jpg`：从 `H:\images\lgbg\01.jpg` 复制默认主题背景图，统一由主题静态资源路由提供。
+- `/extensions/themes/default/static/css/common/base.css`：新增全屏背景遮罩、毛玻璃认证卡片、按钮/输入框交互和移动端断点样式。
+- `/tests/admin-auth.php`：增加登录/注册页独立布局、无公共头尾和会员角色边界回归断言。
+- `/tests/theme-system.php`：刷新主题 CSS 编译响应后，验证认证背景图片和编译资源引用。
+- `/config/config_global.php`、`/admin/package.json`、`/admin/package-lock.json`、安装器/运行时版本 fallback、README、LICENSE、部署文档和主题描述：同步版本 `0.1.71`。
+
+### 验证
+
+- `php tests/theme-system.php`
+- `php tests/admin-auth.php`
+- `php tools/check-template.php`
+- `php tools/check-source.php`
+- `php tools/check-architecture.php`
+- `php tools/check-project-rules.php`
+- `php tests/smoke.php`
+- `git diff --check`
+- `php tools/audit.php`（仍受已安装工作区保护、PHP 8.5 弃用提示及既有 Installer 毛玻璃检查告警影响）
+- `tools/package-dev.ps1 -Version 0.1.71`
+- `tools/package-release.ps1 -Version 0.1.71`
+
+## 0.1.70 — 后台响应式三栏布局
+
+- `/admin/src/layouts/AdminLayout.vue`：将后台壳调整为顶部栏、三栏工作区和底部栏；左侧菜单继续复用已有 Session 菜单和路由导航，右侧仅展示当前页面与当前账号状态，不引入新的业务 API。
+- `/admin/src/assets/styles/admin.css`：新增桌面三列网格、中等宽度右栏下移、移动端单列与侧栏抽屉断点；保留现有玻璃视觉、按钮反馈和 `prefers-reduced-motion` 规则。
+- `/tools/check-ui.php`：把三栏工作区、右辅助栏和底栏加入后台构建结构检查，并检查 Vue 主布局源码结构。
+- `/public/static/admin/admin.css`、`/public/static/admin/admin.js`：重新生成生产构建产物。
+- `/config/config_global.php`、`/admin/package.json`、`/admin/package-lock.json`、安装器/运行时版本 fallback、README、LICENSE 和部署文档：同步版本 `0.1.70`。
+
+### 验证
+
+- `npm run build`
+- `php tests/admin-auth.php`
+- `php tools/check-ui.php`（现有 Installer `backdrop-filter` 数量提示仍会使该检查返回失败；后台三栏结构检查本身通过）
+- `git diff --check`
+- `php tools/audit.php`
+- `tools/package-dev.ps1 -Version 0.1.70`
+- `tools/package-release.ps1 -Version 0.1.70`
+
 ## 0.1.69 — 默认主题 static 资源层与主题原始资源路由
 
 - `/extensions/themes/default/static/`：新增主题运行时资源层，按 `images/`、`fonts/`、`css/`、`js/` 分类；模板目录继续留在主题根目录功能目录中。

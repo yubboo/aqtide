@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.69 最小可运行 Smoke Test。
+ * AqTide 0.1.85 最小可运行 Smoke Test。
  */
 
 $root = dirname(__DIR__);
@@ -12,7 +12,7 @@ $app->boot();
 $errors = [];
 
 // ==================== 开始：Application 基础验证 ====================
-if ($app->config()->get('app.version') !== '0.1.69') {
+if ($app->config()->get('app.version') !== '0.1.85') {
     $errors[] = 'Application 版本读取失败。';
 }
 
@@ -40,6 +40,15 @@ if (!str_contains($html, 'AqTide')) {
 
 if (!preg_match('#/__aqtide/theme/default/css/common\.css\?v=[a-f0-9]{64}#', $html)) {
     $errors[] = '主题 CSS 编译资源 URL 输出失败。';
+}
+if (!str_contains($html, 'aq-home__portal-grid')
+    || !str_contains($html, '还没有已发布的文章')) {
+    $errors[] = '首页内容门户模板或博客空状态没有渲染。';
+}
+
+$homeResponse = $app->router()->dispatch(new AqTide\Core\Http\Request('GET', '/'));
+if ($homeResponse->status() !== 200 || !str_contains($homeResponse->content(), 'aq-home__hero-image')) {
+    $errors[] = '首页路由的大屏内容入口渲染失败。';
 }
 // ==================== 结束：AqTpl 首页渲染 ====================
 

@@ -29,6 +29,9 @@
     --aq-admin-glass-strong: rgb(255 255 255 / 78%);
     --aq-admin-shadow: 0 24px 70px rgb(54 75 132 / 12%), 0 3px 14px rgb(47 68 123 / 6%);
     --aq-admin-ease-out: cubic-bezier(.23, 1, .32, 1);
+    --aq-admin-scrollbar-track: rgb(109 133 184 / 14%);
+    --aq-admin-scrollbar-thumb: linear-gradient(180deg, #ff4d6d 0%, #ffae42 20%, #ffe066 38%, #55d66a 55%, #42c7ff 74%, #9b6dff 100%);
+    --aq-admin-scrollbar-thumb-hover: linear-gradient(180deg, #ff365c 0%, #ff982b 20%, #ffda3f 38%, #3dcc5f 55%, #27b9f5 74%, #8555f2 100%);
 }
 
 :root[data-theme="dark"] {
@@ -41,6 +44,7 @@
     --aq-admin-glass: rgb(24 26 33 / 72%);
     --aq-admin-glass-strong: rgb(24 26 33 / 86%);
     --aq-admin-shadow: 0 24px 70px rgb(0 0 0 / 34%), 0 3px 14px rgb(0 0 0 / 22%);
+    --aq-admin-scrollbar-track: rgb(255 255 255 / 10%);
 }
 
 * { box-sizing: border-box; }
@@ -50,6 +54,47 @@ body { margin: 0; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .62; }
+
+/* ==================== 开始：后台全局彩虹滚动条 ==================== */
+html,
+body,
+* {
+    scrollbar-color: #42c7ff var(--aq-admin-scrollbar-track);
+    scrollbar-width: thin;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+}
+
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track,
+*::-webkit-scrollbar-track {
+    border-radius: 999px;
+    background: var(--aq-admin-scrollbar-track);
+}
+
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb,
+*::-webkit-scrollbar-thumb {
+    min-height: 42px;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: var(--aq-admin-scrollbar-thumb);
+    background-clip: padding-box;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 28%), 0 2px 8px rgb(46 78 145 / 22%);
+}
+
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover,
+*::-webkit-scrollbar-thumb:hover {
+    background: var(--aq-admin-scrollbar-thumb-hover);
+    background-clip: padding-box;
+}
+/* ==================== 结束：后台全局彩虹滚动条 ==================== */
 
 /* ==================== 开始：后台根节点与环境背景 ==================== */
 body.aq-admin-spa-body {
@@ -159,9 +204,9 @@ body.aq-admin-spa-body::before {
 .aq-admin-security-transition__status { margin-top: 8px; color: #a8a8a8; font-size: clamp(18px, 2.2vw, 26px); line-height: 1.25; }
 .aq-admin-security-body.is-transitioning .aq-admin-security-transition { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
 .aq-admin-security-body.is-transitioning .aq-admin-security-page { visibility: hidden; }
-.aq-admin-security-page { display: grid; min-height: 100svh; grid-template-rows: auto minmax(0, 1fr) auto; }
+.aq-admin-security-page { display: grid; min-height: 100svh; grid-template-rows: auto minmax(0, 1fr); }
 .aq-admin-security-stage { position: relative; z-index: 1; display: grid; min-height: 0; padding: 24px; place-items: center; }
-.aq-admin-security-panel { display: grid; width: min(100%, 430px); justify-items: center; margin-top: -2vh; padding: 38px; border: 1px solid var(--aq-admin-border); border-radius: 30px; background: var(--aq-admin-glass-strong); box-shadow: var(--aq-admin-shadow), inset 0 1px rgb(255 255 255 / 78%); text-align: center; backdrop-filter: blur(26px) saturate(150%); }
+.aq-admin-security-panel { display: grid; width: min(100%, 430px); justify-items: center; margin-top: 0; padding: 38px; border: 1px solid var(--aq-admin-border); border-radius: 30px; background: var(--aq-admin-glass-strong); box-shadow: var(--aq-admin-shadow), inset 0 1px rgb(255 255 255 / 78%); text-align: center; backdrop-filter: blur(26px) saturate(150%); }
 .aq-admin-security-panel h1 { margin: 0; color: #142344; font-size: 30px; font-weight: 760; letter-spacing: -.055em; line-height: 1.2; }
 .aq-admin-security-description { margin: 9px 0 0; color: var(--aq-admin-muted); font-size: 12px; line-height: 1.5; }
 .aq-admin-security-images { position: relative; width: 180px; height: 180px; margin: 34px 0 30px; }
@@ -272,8 +317,8 @@ body.aq-admin-spa-body::before {
 .aq-admin-shell {
     display: grid;
     width: min(100%, 1760px);
-    min-height: 100svh;
-    grid-template-columns: 264px minmax(0, 1fr);
+    min-height: calc(100svh - 40px);
+    grid-template-rows: auto minmax(0, 1fr) auto;
     gap: 16px;
     margin: 0 auto;
     padding: 20px;
@@ -281,13 +326,9 @@ body.aq-admin-spa-body::before {
 
 .aq-admin-sidebar {
     display: flex;
-    position: sticky;
-    top: 20px;
     z-index: 3;
-    height: calc(100svh - 40px);
-    min-height: 620px;
     flex-direction: column;
-    overflow: auto;
+    min-width: 0;
     padding: 22px 14px 16px;
     border: 1px solid var(--aq-admin-border-dark);
     border-radius: 28px;
@@ -297,14 +338,16 @@ body.aq-admin-spa-body::before {
     backdrop-filter: blur(25px) saturate(145%);
 }
 
-.aq-admin-brand { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 9px; }
 .aq-admin-brand-link { border: 0; color: inherit; background: transparent; text-align: left; }
 .aq-admin-brand-link > span:last-child { display: grid; gap: 3px; }
 .aq-admin-brand-link strong { color: #fff; font-size: 17px; letter-spacing: -.035em; }
 .aq-admin-brand-link small { color: #9eafd8; font-size: 11px; }
+.aq-admin-topbar-brand strong { color: #1b2b50; }
+.aq-admin-topbar-brand small { color: #71809d; }
 .aq-admin-sidebar-close,
 .aq-admin-menu-button { border: 0; color: inherit; background: transparent; }
 .aq-admin-sidebar-close { display: none; font-size: 30px; line-height: 1; }
+.aq-admin-sidebar-heading { display: flex; align-items: center; justify-content: space-between; min-height: 24px; padding: 0 13px; color: #8fa4d4; font-size: 10px; font-weight: 850; letter-spacing: .14em; text-transform: uppercase; }
 .aq-admin-nav { display: grid; gap: 7px; margin-top: 48px; }
 .aq-admin-nav-label { padding: 0 13px 10px; color: #8fa4d4; font-size: 10px; font-weight: 850; letter-spacing: .14em; text-transform: uppercase; }
 .aq-admin-nav-item { display: flex; align-items: center; gap: 11px; min-height: 45px; padding: 0 13px; border: 1px solid transparent; border-radius: 14px; color: #b7c5e5; background: transparent; text-align: left; font-size: 13px; transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, transform 180ms var(--aq-admin-ease-out); }
@@ -312,14 +355,10 @@ body.aq-admin-spa-body::before {
 .aq-admin-nav-item.is-active { border-color: rgb(255 255 255 / 12%); color: #fff; background: linear-gradient(100deg, rgb(108 151 255 / 28%), rgb(122 110 240 / 18%)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 9%); }
 .aq-admin-nav-dot { width: 7px; height: 7px; border: 2px solid currentColor; border-radius: 50%; background: transparent; opacity: .88; }
 .aq-admin-nav-item.is-active .aq-admin-nav-dot { border: 0; background: #8fc5ff; box-shadow: 0 0 0 4px rgb(125 182 255 / 12%); }
-.aq-admin-sidebar-footer { display: grid; gap: 11px; margin-top: auto; padding: 25px 13px 4px; color: #899dca; font-size: 11px; }
-.aq-admin-sidebar-footer a { color: #cbd8f5; font-weight: 700; text-decoration: none; }
-.aq-admin-sidebar-footer a:hover { color: #fff; }
-
-.aq-admin-workspace { display: flex; min-width: 0; min-height: calc(100svh - 40px); flex-direction: column; overflow: hidden; border: 1px solid var(--aq-admin-border); border-radius: 28px; background: rgb(255 255 255 / 34%); box-shadow: 0 25px 70px rgb(54 75 132 / 8%), inset 0 1px 0 rgb(255 255 255 / 68%); backdrop-filter: blur(25px) saturate(135%); }
-.aq-admin-topbar { display: flex; position: sticky; top: 0; z-index: 2; min-height: 88px; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 38px; border-bottom: 1px solid rgb(202 215 242 / 48%); background: rgb(255 255 255 / 50%); backdrop-filter: blur(22px) saturate(150%); }
-.aq-admin-topbar-title { display: flex; align-items: center; gap: 17px; }
-.aq-admin-topbar-title > div { display: grid; gap: 3px; }
+.aq-admin-topbar { display: flex; position: sticky; top: 20px; z-index: 4; min-height: 88px; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 30px; border: 1px solid var(--aq-admin-border); border-radius: 24px; background: rgb(255 255 255 / 50%); box-shadow: 0 20px 46px rgb(54 75 132 / 8%), inset 0 1px 0 rgb(255 255 255 / 68%); backdrop-filter: blur(22px) saturate(150%); }
+.aq-admin-topbar-left { display: flex; min-width: 0; align-items: center; gap: 24px; }
+.aq-admin-topbar-brand { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 11px; }
+.aq-admin-topbar-title { display: grid; min-width: 0; gap: 3px; padding-left: 24px; border-left: 1px solid rgb(179 198 234 / 52%); }
 .aq-admin-topbar-title span { margin: 0; }
 .aq-admin-topbar-title strong { color: #21345c; font-size: 16px; letter-spacing: -.02em; }
 .aq-admin-menu-button { display: none; width: 40px; height: 40px; padding: 9px; border: 1px solid rgb(179 198 234 / 60%); border-radius: 13px; color: #42588d; background: rgb(255 255 255 / 55%); }
@@ -330,7 +369,20 @@ body.aq-admin-spa-body::before {
 .aq-admin-account small { color: #7d8daa; font-size: 11px; }
 .aq-admin-account button { padding: 8px 0; border: 0; color: #657594; background: transparent; font-size: 12px; transition: color 160ms ease; }
 .aq-admin-account button:hover { color: #d04e65; }
-.aq-admin-main { width: 100%; margin: 0 auto; padding: 42px 44px 50px; }
+.aq-admin-body { display: grid; min-width: 0; min-height: 0; grid-template-columns: 248px minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+.aq-admin-main { min-width: 0; min-height: 620px; padding: 36px 10px 42px; }
+.aq-admin-rail { display: grid; gap: 16px; padding-top: 36px; }
+.aq-admin-rail-card { display: grid; gap: 9px; padding: 21px; border: 1px solid var(--aq-admin-border); border-radius: 19px; background: var(--aq-admin-glass); box-shadow: var(--aq-admin-shadow), inset 0 1px 0 rgb(255 255 255 / 72%); backdrop-filter: blur(19px) saturate(140%); }
+.aq-admin-rail-card h2 { margin: 0; color: #294064; font-size: 17px; letter-spacing: -.03em; }
+.aq-admin-rail-card strong { color: #263b68; font-size: 16px; }
+.aq-admin-rail-card small,
+.aq-admin-rail-card p { margin: 0; color: #71809d; font-size: 12px; line-height: 1.65; }
+.aq-admin-rail-kicker { color: #5472c9; font-size: 10px; font-weight: 850; letter-spacing: .13em; text-transform: uppercase; }
+.aq-admin-rail-status { display: flex; align-items: center; gap: 8px; margin-top: 5px; color: var(--aq-admin-good); font-size: 11px; font-weight: 750; }
+.aq-admin-rail-status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 4px rgb(21 155 123 / 12%); }
+.aq-admin-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 0 17px; color: #71809d; font-size: 11px; }
+.aq-admin-footer a { color: #3d62d4; font-weight: 750; text-decoration: none; }
+.aq-admin-footer a:hover { color: #2946a8; }
 /* ==================== 结束：后台玻璃壳与导航 ==================== */
 
 /* ==================== 开始：后台页面内容与状态 ==================== */
@@ -374,31 +426,39 @@ body.aq-admin-spa-body::before {
 
 @supports not (backdrop-filter: blur(1px)) {
     .aq-admin-login-card,
-    .aq-admin-workspace,
     .aq-admin-topbar,
     .aq-admin-metric-grid article,
     .aq-admin-panel,
+    .aq-admin-rail-card,
     .aq-admin-settings-form { background: #f9fbff; }
 }
 
 @media (max-width: 1180px) {
-    .aq-admin-shell { grid-template-columns: 238px minmax(0, 1fr); }
-    .aq-admin-main { padding: 34px 30px 42px; }
-    .aq-admin-topbar { padding-inline: 30px; }
+    .aq-admin-shell { gap: 12px; padding: 14px; }
+    .aq-admin-body { grid-template-columns: 220px minmax(0, 1fr) 240px; gap: 12px; }
+    .aq-admin-main { padding: 30px 4px 38px; }
+    .aq-admin-rail { padding-top: 30px; }
+    .aq-admin-topbar { top: 14px; padding-inline: 24px; }
     .aq-admin-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+@media (max-width: 1040px) {
+    .aq-admin-body { grid-template-columns: 220px minmax(0, 1fr); }
+    .aq-admin-rail { grid-column: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 0; padding-bottom: 10px; }
+}
+
 @media (max-width: 980px) {
-    .aq-admin-shell { grid-template-columns: 1fr; padding: 12px; }
-    .aq-admin-sidebar { position: fixed; top: 12px; bottom: 12px; left: 12px; width: min(86vw, 310px); height: auto; min-height: 0; transform: translateX(-110%); transition: transform 220ms var(--aq-admin-ease-out); }
+    .aq-admin-shell { min-height: calc(100svh - 24px); padding: 12px; }
+    .aq-admin-body { grid-template-columns: 1fr; }
+    .aq-admin-sidebar { position: fixed; top: 12px; bottom: 12px; left: 12px; width: min(86vw, 310px); height: auto; max-height: calc(100svh - 24px); overflow: auto; transform: translateX(-110%); transition: transform 220ms var(--aq-admin-ease-out); }
     .aq-admin-shell.is-sidebar-open .aq-admin-sidebar { transform: translateX(0); }
     .aq-admin-sidebar-close,
     .aq-admin-menu-button { display: block; }
     .aq-admin-sidebar-backdrop { position: fixed; z-index: 2; inset: 0; display: block; width: 100%; height: 100%; border: 0; background: rgb(18 29 59 / 43%); opacity: 0; pointer-events: none; transition: opacity 180ms ease; }
     .aq-admin-shell.is-sidebar-open .aq-admin-sidebar-backdrop { opacity: 1; pointer-events: auto; }
-    .aq-admin-workspace { min-height: calc(100svh - 24px); }
-    .aq-admin-topbar { padding: 14px 24px; }
-    .aq-admin-main { padding: 30px 24px 38px; }
+    .aq-admin-topbar { top: 12px; padding: 14px 24px; }
+    .aq-admin-main { min-height: 0; padding: 30px 12px 38px; }
+    .aq-admin-rail { grid-column: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 12px 10px; }
 }
 
 @media (max-width: 620px) {
@@ -408,10 +468,14 @@ body.aq-admin-spa-body::before {
     .aq-admin-login-card { padding: 30px 23px; border-radius: 24px; }
     .aq-admin-login-footer { display: grid; }
     .aq-admin-topbar { min-height: 76px; padding: 13px 16px; }
-    .aq-admin-topbar-title { gap: 11px; }
+    .aq-admin-topbar-left { gap: 11px; }
+    .aq-admin-topbar-brand > span:last-child { display: none; }
+    .aq-admin-topbar-title { gap: 3px; padding-left: 12px; }
     .aq-admin-account { gap: 9px; }
     .aq-admin-account > div { display: none; }
     .aq-admin-main { padding: 25px 16px 30px; }
+    .aq-admin-rail { grid-template-columns: 1fr; padding-inline: 16px; }
+    .aq-admin-footer { flex-wrap: wrap; justify-content: flex-start; min-height: 54px; padding-inline: 16px; }
     .aq-admin-page-heading { display: block; }
     .aq-admin-version { display: inline-grid; margin-top: 18px; text-align: left; }
     .aq-admin-metric-grid,

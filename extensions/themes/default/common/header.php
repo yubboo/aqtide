@@ -4,8 +4,6 @@
             {$site.name}
         </a>
 
-        {embedview common/navigation}
+        <!--{unit common/navigation}-->
     </div>
 </header>
-
-

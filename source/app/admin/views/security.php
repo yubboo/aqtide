@@ -5,7 +5,7 @@ declare(strict_types=1);
  * AqTide 后台安全入口页面。
  *
  * 该页面只负责登录前的安全门展示与 CSRF 表单提交，不加载 Vue 后台壳；
- * 页面公共头尾复用当前前台主题片段，通过后才允许进入 /{admin-entry}/login。
+ * 页面只复用前台公共头部，不加载公共底部，通过后才允许进入 /{admin-entry}/login。
  *
  * @var string $locale
  * @var string $siteName
@@ -23,7 +23,6 @@ declare(strict_types=1);
  * @var string $themeModeScript
  * @var string $themeCssUrl
  * @var string $publicHeader
- * @var string $publicFooter
  * @var string $securityEntryScript
  * @var \AqTide\Core\Asset $asset
  */
@@ -66,7 +65,6 @@ $escape = static fn (string $value): string => htmlspecialchars(
             </section>
             <noscript>请启用 JavaScript 后继续，安全入口需要为当前标签页建立独立凭证。</noscript>
         </main>
-        <?= $publicFooter ?>
     </div>
     <section class="aq-admin-security-transition" data-security-transition aria-hidden="true">
         <div class="aq-admin-security-transition__inner" role="status" aria-live="polite">

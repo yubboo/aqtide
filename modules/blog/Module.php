@@ -28,6 +28,13 @@ final class Module implements ModuleContract
 
     public static function boot(Application $app): void
     {
+        // ==================== 开始：博客模块稳定服务注册 ====================
+        $app->container()->singleton(
+            BlogService::class,
+            fn (): BlogService => new BlogService($app->database())
+        );
+        // ==================== 结束：博客模块稳定服务注册 ====================
+
         // ===== 博客模块路由注册：开始 =====
         $app->router()->get('/blog', static function () use ($app): Response {
             $context = $app->publicContext([

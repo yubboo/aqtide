@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.69 前后台认证与 Dashboard 回归测试。
+ * AqTide 0.1.85 前后台认证与 Dashboard 回归测试。
  *
  * 使用 SQLite 内存连接替代真实生产数据库，只验证应用层认证、Session、CSRF、
  * 限流、User Module 边界与后台模板；MySQL/PostgreSQL 真实 E2E 仍以实际部署测试为准。
@@ -265,13 +265,25 @@ if ($response->status() !== 200 || !str_contains($response->content(), 'href="/u
 }
 
 $response = $app->router()->dispatch(new Request('GET', $userLogin));
-if ($response->status() !== 200 || !str_contains($response->content(), 'aq-auth') || !str_contains($response->content(), '前台账户')) {
-    $errors[] = '前台登录页没有使用独立且统一的认证页面。';
+if ($response->status() !== 200
+    || !str_contains($response->content(), 'aq-auth-body')
+    || !str_contains($response->content(), 'aq-auth')
+    || !str_contains($response->content(), 'aq-auth-footer')
+    || !str_contains($response->content(), '前台账户')
+    || str_contains($response->content(), 'class="aq-header"')
+    || str_contains($response->content(), 'class="aq-footer"')) {
+    $errors[] = '前台登录页没有使用独立认证布局，或错误引入了公共头尾。';
 }
 
 $response = $app->router()->dispatch(new Request('GET', $userRegister));
-if ($response->status() !== 200 || !str_contains($response->content(), '普通会员') || str_contains($response->content(), '/aq-admin')) {
-    $errors[] = '前台注册页没有明确固定为普通会员，或泄漏了后台角色注册入口。';
+if ($response->status() !== 200
+    || !str_contains($response->content(), 'aq-auth-body')
+    || !str_contains($response->content(), 'aq-auth-footer')
+    || !str_contains($response->content(), '普通会员')
+    || str_contains($response->content(), 'class="aq-header"')
+    || str_contains($response->content(), 'class="aq-footer"')
+    || str_contains($response->content(), '/aq-admin')) {
+    $errors[] = '前台注册页没有使用独立认证布局、背景资源或会员角色边界，或错误引入了公共头尾。';
 }
 
 $token = $app->csrf()->token();
@@ -293,9 +305,69 @@ if ($response->status() !== 303 || ($pdo->users[4]['role'] ?? null) !== 'member'
     $errors[] = '前台注册没有创建普通 member，或注册结果没有重定向到用户中心。';
 }
 
+$beforeEmailValidationCount = count($pdo->users);
+$token = $app->csrf()->token();
+$response = $app->router()->dispatch(new Request(
+    'POST',
+    $userRegister,
+    [],
+    [
+        '_token' => $token,
+        'username' => 'short-mail',
+        'email' => '11@qq.com',
+        'password' => 'Short-Mail-123!',
+        'password_confirmation' => 'Short-Mail-123!',
+    ],
+    [],
+    $entryServer
+));
+if ($response->status() !== 200
+    || !str_contains($response->content(), '合法有效的邮箱地址')
+    || count($pdo->users) !== $beforeEmailValidationCount) {
+    $errors[] = '前台注册错误接受 11@qq.com 等不合规短邮箱，或错误写入了用户。';
+}
+
+$token = $app->csrf()->token();
+$response = $app->router()->dispatch(new Request(
+    'POST',
+    $userRegister,
+    [],
+    [
+        '_token' => $token,
+        'username' => '鱼',
+        'email' => 'single-cjk@example.com',
+        'password' => 'Single-Cjk-123!',
+        'password_confirmation' => 'Single-Cjk-123!',
+    ],
+    [],
+    $entryServer
+));
+if ($response->status() !== 200 || !str_contains($response->content(), '长度需为 2-64')) {
+    $errors[] = '前台注册没有拒绝少于 2 个字符的用户名，或错误提示没有同步。';
+}
+
+$token = $app->csrf()->token();
+$response = $app->router()->dispatch(new Request(
+    'POST',
+    $userRegister,
+    [],
+    [
+        '_token' => $token,
+        'username' => '鱼二',
+        'email' => 'cjk-member@example.com',
+        'password' => 'Cjk-Member-123!',
+        'password_confirmation' => 'Cjk-Member-123!',
+    ],
+    [],
+    $entryServer
+));
+if ($response->status() !== 303 || ($pdo->users[5]['username'] ?? null) !== '鱼二') {
+    $errors[] = '前台注册没有允许 2 个中文字符的用户名。';
+}
+
 $response = $app->router()->dispatch(new Request('GET', $userHome));
-if ($response->status() !== 200 || !str_contains($response->content(), 'member') || str_contains($response->content(), 'href="/aq-admin"')) {
-    $errors[] = '普通前台会员登录后没有按 member 角色显示，或错误显示了后台入口。';
+if ($response->status() !== 200 || !str_contains($response->content(), '鱼二') || str_contains($response->content(), 'href="/aq-admin"')) {
+    $errors[] = '中文用户名注册后没有按普通 member 角色显示，或错误显示了后台入口。';
 }
 
 $token = $app->csrf()->token();
@@ -360,10 +432,10 @@ if ($response->status() !== 200
     || !str_contains($response->content(), 'security-entry.png')
     || !str_contains($response->content(), 'aq-admin-security-transition')
     || !str_contains($response->content(), 'aq-header')
-    || !str_contains($response->content(), 'aq-footer')
+    || str_contains($response->content(), 'aq-footer')
     || !str_contains($response->content(), 'theme-boot.js')
     || !str_contains($response->content(), 'theme-mode.js')) {
-    $errors[] = '独立后台安全验证页没有正确切换日夜图片或复用公共头尾。';
+    $errors[] = '独立后台安全验证页没有正确切换日夜图片、复用公共头部或移除公共底部。';
 }
 
 $response = $app->router()->dispatch(new Request('GET', $adminSession, [], [], [], $entryServer));
@@ -495,7 +567,7 @@ if ($response->status() !== 200 || !str_contains($response->content(), '"dashboa
 }
 
 $response = $app->router()->dispatch(new Request('GET', $adminDashboard, [], [], [], $entryServer));
-if ($response->status() !== 200 || !str_contains($response->content(), '"dashboard"') || !str_contains($response->content(), '"user_count":4')) {
+if ($response->status() !== 200 || !str_contains($response->content(), '"dashboard"') || !str_contains($response->content(), '"user_count":5')) {
     $errors[] = '管理员登录后 Vue Dashboard API 没有正确返回数据。';
 }
 

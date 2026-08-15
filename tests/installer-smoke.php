@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.69 Installer 非数据库 Smoke Test。
+ * AqTide 0.1.85 Installer 非数据库 Smoke Test。
  *
  * 本测试不依赖可用 MySQL 服务，只验证 Installer 的基础流程、
  * i18n、环境检测结构、数据库参数校验和配置原子写入边界。
@@ -20,7 +20,7 @@ require $root . '/install/include/config.php';
 $errors = [];
 
 // ==================== 开始：Installer 基础能力验证 ====================
-if (aq_install_version($root) !== '0.1.69') {
+if (aq_install_version($root) !== '0.1.85') {
     $errors[] = 'Installer 版本读取失败。';
 }
 

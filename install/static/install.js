@@ -1,5 +1,5 @@
 /**
- * AqTide Installer 0.1.69 独立脚本。
+ * AqTide Installer 0.1.85 独立脚本。
  *
  * 安装器采用 Progressive Enhancement：服务器端仍然可以完整提交与跳转，
  * 浏览器支持 Fetch / History API 时则在同一页面外壳内更新安装阶段，尽量做到无感刷新。

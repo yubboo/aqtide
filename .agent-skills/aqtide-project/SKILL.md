@@ -114,6 +114,24 @@ description: AqTide 项目专用开发、调试、评审和双包发布 Skill。
 - Settings / Permission / Security / i18n 等只能一套主实现。
 - 自定义后台入口最终属于 Settings Platform 安全设置。
 
+### 功能归属强制判断
+
+新增功能先写归属，不允许按“当前页面在哪里”把业务全部塞进同一目录：
+
+- `source/core/`：跨业务、无具体业务名词的平台能力，如 Database、Cache、Session、Security、i18n、Template、Settings、Permission、Queue、Extension。
+- `source/app/`：`site/admin/api/console` 的路由注册、Context 组装、入口编排和响应适配；不复制 Module 业务规则。
+- `modules/{id}/`：具体业务实体、Schema、Service、流程、事件、业务 API 和测试，如 User、Forum、Blog、AI、Media、Search、Notification。
+- `extensions/themes/{id}/`：AqTpl 模板、布局、头尾、导航、CSS、JS、图片、字体、主题 i18n 和 presets；不得查询数据库、调用业务 Service、读取敏感配置或替代服务端权限。
+- `/admin/`：Vue 后台界面；最终校验、权限、审计和业务逻辑必须在 PHP Admin API/Module/Core。
+- `extensions/plugins/{id}/`：通过 Public API、Event、Hook、Contract 接入的可选第三方能力，不覆盖 Core/Module/Theme 主实现。
+- Settings Platform：站长可编辑值的声明、校验和数据库存储；Admin 编辑，App 提供 Context，Theme 展示。
+
+快速口诀：**业务进 Module，平台进 Core，入口进 App，表现进 Theme，后台画面进 Admin，可选能力进 Plugin，可编辑值进 Settings。**
+
+主题独立性硬规则：认证/用户、Blog、Forum、AI 等 AqTide 核心业务能力必须留在官方 Module（分别优先检查 `modules/user/`、`modules/blog/`、`modules/forum/`、`modules/ai/`），通用基础设施留在 Core；Theme 只能呈现这些能力。更换 Theme 后，登录注册、博客、论坛和 AI 仍必须可用；第三方增强只能通过 Public API、Event、Hook、Contract 进入 Plugin，禁止把业务能力藏进主题。
+
+错放检查：Theme 不查库，Core 不认识 Forum/Blog/AI，Vue 不做最终权限，Module/Plugin 不复制 Core 基础设施，前台主题 CSS 不进入 Admin 或 `public/static/css/`。遇到跨层功能，必须在任务开始写明各层职责和单向依赖。
+
 ## G. Bug 修复流程
 
 ### P0：首帧稳定与认证门
@@ -126,6 +144,9 @@ description: AqTide 项目专用开发、调试、评审和双包发布 Skill。
 
 - 默认主题描述文件使用 `default_*.json`；`default` 固定不变，`*` 由主题开发者自定义，标准示例为 `default_aqtide.json`，不得使用通用 `manifest.json`。这里只约束主题描述文件；AEC 扩展包根目录的 `manifest.json` 属于独立安装包格式。
 - 系统提供 AqTpl 语法、导航、循环、分页、权限判断、模板层级和公共模板入口；默认主题的具体页面模板不复制到 `source/app/site/templates/`。
+- 主题使用“模板语法 + HTML + CSS + JavaScript”开发，方向参考 Discuz 的模板与组件组织，但只使用 AqTide 自己的白名单 AqTpl；不得在主题模板中写原生 PHP、`eval`、数据库查询、Service/Container 调用或最终权限判断。
+- 主题可复用表现组件统一放在 `units/`，使用 `{unit common/xxx}` 调用 `units/common/xxx.php`。Unit 在编译期展开、继承安全 Context、支持有限嵌套，并由 Core 检查路径和循环；不要在每个主题另起一套 cell/cells 引擎。
+- `{view}` 适合独立 View，`{template}` 适合可读的公共模板引用，`{embedview}` 适合编译期内嵌，`{unit}` 适合主题组件；同时兼容 `<!--{if ...}-->`、`<!--{loop ...}-->`、`{lang ...}` 和 `{hook/name}` 等可读写法。普通 HTML、class、静态文案和 CSS/JS 直接写，动态属性使用自动转义的 Context 变量。循环统一使用 `loop`，`each` 只作旧模板兼容别名。新增 AqTpl 指令必须有真实、重复、可测试的表现需求；优先新增 Unit，不为兼容 Discuz 历史边角语法而复杂化。
 - 默认主题直接维护 `extensions/themes/default/` 根目录模板；其他主题也直接在 `extensions/themes/{id}/` 根目录覆盖需要变化的同名模板，禁止额外创建 `templates/` 包装层。模板查找顺序为当前主题 -> 父主题 -> 默认主题，并且必须检查循环和路径越界。
 - 主题根目录按 `common/`、`site/`、`forum/`、`blog/`、`ai/`、`user/`、`error/`、`layouts/`、`units/`、`presets/`、`i18n/` 和 `static/` 分类；`static/` 内固定使用 `images/`、`fonts/`、`css/`、`js/`，CSS/JS 再按 `common/`、`site/`、`forum/`、`blog/`、`ai/`、`editor/` 等能力域分类，禁止无限平铺。
 - 主题 CSS 源文件不进入 `public/static/css/`；`public/static/css/` 只保留与主题无关的系统级 CSS 能力。主题 CSS、JS、图片和字体分别维护在主题 `static/{css,js,images,fonts}/`，主题 CSS 编译缓存统一进入 `storage/cache/theme/css/`，不得使用 `data/cache/`。

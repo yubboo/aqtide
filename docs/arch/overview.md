@@ -26,6 +26,32 @@ Themes ──► AqTpl Theme API
 
 禁止 `Core -> Forum/Blog/AI`。
 
+## 功能归属速查
+
+新增功能按职责拆分，不按页面位置整块堆放：
+
+| 层 | 负责 | 不负责 |
+| --- | --- | --- |
+| Core | 跨业务基础设施：数据库、缓存、Session、安全、i18n、模板、设置、权限、队列 | Forum、Blog、AI 等具体业务 |
+| App | site/admin/api/console 入口注册、Context 组装、响应编排 | 业务实体和复杂业务规则 |
+| Module | User、Forum、Blog、AI、Media 等业务数据、流程和规则 | 重复实现 Core 平台能力 |
+| Theme | AqTpl 页面模板、布局、CSS、JS、图片、字体和主题语言 | 数据库、Service、Container、敏感配置和最终权限判断 |
+| Admin | Vue 后台页面和交互 | 服务端安全边界和最终业务校验 |
+| Plugin | 可选第三方能力，通过 API/Event/Hook/Contract 扩展 | 覆盖 Core 或复制平台主实现 |
+
+判断口诀：业务进 Module，平台进 Core，入口进 App，表现进 Theme，后台画面进 Admin，可选外部能力进 Plugin，可编辑值进 Settings。
+
+推荐调用链：
+
+```text
+请求 -> App 入口 -> Module 业务 -> Core 平台能力 -> 数据库
+                              └-> Event/API
+页面 <- Theme/AqTpl <- App 安全 Context
+后台 Vue -> Admin API -> Permission + Module/Core
+```
+
+详细硬规则见 `docs/rules/development.md` 第 5.1 节。
+
 
 ## 目录自治与代码聚合边界
 
@@ -55,7 +81,7 @@ Core 迁移引擎位于 `source/core/database/`。系统级迁移位于其 `migr
 
 ## AqTpl
 
-AqTpl 源 View 使用 `.php` 后缀但不执行原生 PHP。`{view}` 独立编译/缓存；`{embedview}` 编译时展开并进入父 View 依赖图。编译产物写入 `storage/cache/template/`。
+AqTpl 源 View 使用 `.php` 后缀但不执行原生 PHP。`{view}` 独立编译/缓存；`{embedview}` 编译时展开并进入父 View 依赖图；`{unit common/xxx}` 编译期展开主题 `units/common/xxx.php` 组件。组件与 View 都继承安全 Context，路径、循环和输出由 Core 编译器统一校验。编译产物写入 `storage/cache/template/`。
 
 ## 主题
 

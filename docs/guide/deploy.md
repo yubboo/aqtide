@@ -21,14 +21,14 @@ npm ci
 npm run build
 
 Set-Location ..
- .\tools\package-release.ps1 -Version 0.1.69
+ .\tools\package-release.ps1 -Version 0.1.85
 ```
 
 脚本会生成：
 
 ```text
-build/AqTide-0.1.69-release.zip
-build/AqTide-0.1.69-release.zip.sha256
+build/AqTide-0.1.85-release.zip
+build/AqTide-0.1.85-release.zip.sha256
 ```
 
 ## 服务器部署

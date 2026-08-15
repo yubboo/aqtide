@@ -105,6 +105,68 @@ Themes ──► AqTpl Theme API
 - 跨 Module 通过稳定 Service / Contract / Event，不直接读取内部文件。
 - Theme 不访问数据库、文件系统、Container 和敏感配置。
 
+### 5.1 新功能放置规则
+
+新增功能必须先判断“它是什么能力”，再决定文件位置。不要因为页面入口在前台、后台或主题里，就把完整功能全部写进对应目录。
+
+```text
+Core      = 跨业务的平台基础设施
+App       = site/admin/api/console 入口与编排
+Module    = 具体业务、业务数据、业务流程和业务规则
+Theme     = 前台页面表现与主题资源
+Admin     = 后台 Vue 界面；服务端接口仍由 PHP 保护
+Plugin    = 可选的第三方扩展能力
+Settings  = 站长可编辑配置的统一存储和校验
+```
+
+#### 应放入 `source/core/` 的内容
+
+只有不包含具体业务概念、能够服务多个模块的平台能力才进入 Core，例如：数据库适配、Migration、Router、Request/Response、Cache、Session、CSRF、Security、Password、Rate Limit、Logger、i18n、AqTpl、Theme Engine、Settings、Permission、Queue、Extension 和文件边界校验。
+
+Core 不得认识 Forum、Blog、AI、帖子、文章、积分、订单等业务。遇到具体业务需求，即使暂时只有一个页面使用，也先放对应 Module；未来确实形成跨业务平台能力时，再抽取稳定接口进入 Core。
+
+#### 应放入 `modules/{id}/` 的内容
+
+业务实体、Schema、Repository/Service、业务规则、业务路由、业务事件、业务 API 数据和业务测试都属于 Module。例如用户、论坛、博客、AI、媒体、搜索和通知。
+
+Module 复用 Core 的 Database、Cache、Session、Security、i18n、Settings 和 Permission，不复制这些基础设施。跨 Module 通过稳定 Service、Contract 或 Event 连接，不直接读取其他模块内部文件。
+
+#### `source/app/` 只做入口编排
+
+`source/app/site/`、`source/app/admin/`、`source/app/api/`、`source/app/console/` 负责注册入口、组装 Context、调用 Module/Core 和适配 Response。复杂业务规则不得堆在 App Controller 或入口闭包中；入口应把业务交给 Module 或 Core 主实现。
+
+#### Theme 只做表现
+
+`extensions/themes/{id}/` 只放 AqTpl 模板、布局、公共头尾、页面结构、CSS、JS、图片、字体、主题语言和 presets。Theme 可以使用系统提供的 Context、命名路由、语言键、主题静态资源和安全展示状态，但不能查询数据库、访问 Container、读取敏感配置、调用业务 Service 或自行实现权限。
+
+#### 换主题不能丢失系统能力
+
+AqTide 的“核心能力”由平台 Core 与官方业务 Module 共同组成，不等同于 `source/core/` 一个目录。认证与用户能力必须独立于主题存在并放在 `modules/user/`，博客放在 `modules/blog/`，论坛放在 `modules/forum/`，AI 放在 `modules/ai/`；数据库、Session、CSRF、权限、队列等通用基础设施仍放在 `source/core/`。更换主题只能改变页面表现，不能导致登录、注册、博客、论坛或 AI 能力消失。
+
+主题只消费 App/Module 提供的安全 Context、命名路由、语言和 Theme API；任何主题不得复制一套博客、论坛、AI 或认证业务实现。可选增强通过 `Public API`、`Event`、`Hook`、`Contract` 接入 `extensions/plugins/{id}/`，插件也不能覆盖 Core、Module 或主题主实现。以后设计跨层功能时，必须先确认“换主题后能力是否仍然存在”，若答案是否定的，说明业务放错了主题。
+
+页面需求的正确拆分是：业务数据和规则放 Module，入口放 App，展示放 Theme。比如“新增帖子”不是把帖子逻辑写进 `forum.php` 主题模板，而是 Module 保存帖子、App 提供入口、Theme 渲染帖子。
+
+#### Admin、Plugin 和 Settings
+
+- `/admin/` 只放 Vue 后台页面、状态和请求交互；最终权限、参数校验、业务规则和审计必须在 PHP 服务端执行。
+- `extensions/plugins/{id}/` 只放可选第三方能力，通过 Public API、Event、Hook、Contract 接入，不覆盖 Core、Module 或主题核心文件。
+- 站长可编辑的站点名、链接、开关和视觉变量统一声明在 Settings Platform，实际值由数据库保存；Admin 负责编辑，App/Module 负责提供 Context，Theme 负责显示。
+- 官方语言放 `source/i18n/`；主题语言跟随 `extensions/themes/{id}/i18n/`；插件语言跟随插件目录，禁止建立第二套语言目录。
+
+#### 开工前快速判断表
+
+| 需求 | 主归属 | 其他关联层 |
+| --- | --- | --- |
+| 换背景、卡片、导航、底部、响应式布局 | Theme | 必要时读取 App 提供的 Context |
+| 新增帖子、文章、AI 会话、媒体记录 | Module | App 入口 + Theme 展示 + Admin 管理 |
+| 新增缓存、权限、上传安全、队列能力 | Core | Module/App/Theme 按需消费 |
+| 新增后台用户管理页面 | Admin Vue | PHP API + Permission + User Module |
+| 新增站点可编辑配置 | Settings Platform | Admin 编辑 + App Context + Theme 展示 |
+| 新增支付、第三方登录、外部同步 | Plugin 或对应 Module | Core 提供通用 Contract/安全能力 |
+
+如果一个改动同时涉及多层，必须保留单向依赖：`Theme -> AqTpl Theme API`、`Admin Vue -> Admin API`、`Module -> Core`、`App -> Module/Core`，禁止反向依赖。
+
 ## 6. 前台 / 后台 / APP 三条线
 
 - 前台：PHP SSR Theme + AqTpl。
@@ -126,6 +188,14 @@ Installer 唯一例外：`/install/static/`，安装后可整体删除。
 主题描述文件不使用 `manifest.json`。默认主题使用 `default_*.json`，`default` 固定不变，`*` 由主题开发者自定义，标准示例为 `default_aqtide.json`。AEC 扩展包根目录的 `manifest.json` 属于独立安装包格式，不与主题描述文件混用。
 
 系统提供官方站点模板和 AqTpl 基础语法，负责条件、循环、导航、分页、权限和公共片段；主题只覆盖需要修改的同名模板。模板查找顺序为当前主题 -> 父主题 -> 系统官方模板。
+
+#### 主题模板语法与 AqUnit
+
+主题长期采用 Discuz 风格的“模板语法 + HTML/CSS/JS”开发模式，但使用 AqTide 自己的安全 AqTpl，不把业务逻辑塞进模板。普通 HTML 结构、class、静态文案和 CSS/JS 引用直接写；只有动态值、条件、循环、语言键、命名路由、主题资源、Hook/Area、CSRF、模板和组件调用才使用 AqTpl。可使用 `{view xxx}`、`{template xxx}`、`{embedview xxx}` 和 `{unit common/xxx}`。
+
+`{unit common/xxx}` 对应主题 `units/common/xxx.php`，用于复用导航、卡片、列表、状态等表现组件；它由 Core 在编译期展开，继承安全 Context，支持嵌套并检查路径越界和循环引用。Unit 不接收动态路径，不执行原生 PHP，不查库、不调用 Service/Container、不判断最终权限。循环统一写 `{loop ...}`，`each` 仅作为旧模板兼容别名。
+
+Discuz 压缩包只作为模板组织和组件调用的参考。AqTide 不复制 `eval`、任意 PHP 表达式和历史兼容指令；新语法只有在存在重复、稳定、可测试的表现需求时才增加，优先复用 AqUnit，避免把模板引擎复杂化。默认主题必须提供完整示例，其他主题只替换表现；认证、博客、论坛、AI 和所有业务能力仍由 Core/Module/App 提供。
 
 主题编译 CSS 必须写入 `storage/cache/theme/css/`，不得写入 `data/cache/` 或 `public/static/css/`；`storage/cache/template/` 继续保存 AqTpl 编译缓存，所有运行缓存均可重建。
 主题公共设计变量统一维护在主题 `static/css/common/`；后台修改变量必须通过 Settings Service / 数据库并触发主题 CSS 缓存失效和重新编译。Vue Admin 仍只使用 `/admin/` 源码与 `/public/static/admin/` 构建产物，不与前台主题 CSS 混用。

@@ -5,6 +5,8 @@ namespace AqTide\App\Site;
 
 use AqTide\Core\Application;
 use AqTide\Core\Http\Response;
+use AqTide\Modules\Blog\BlogService;
+use AqTide\Modules\Forum\ForumService;
 
 /**
  * AqTide 前台 Site Application 注册器。
@@ -50,9 +52,35 @@ final class Site
         });
 
         $app->router()->get('/', static function () use ($app): Response {
+            // ==================== 开始：首页业务内容聚合 ====================
+            $home = [
+                'blog_posts' => [],
+                'forum_threads' => [],
+            ];
+
+            try {
+                $blog = $app->container()->get(BlogService::class);
+                if ($blog instanceof BlogService) {
+                    $home['blog_posts'] = $blog->latestPosts(6);
+                }
+            } catch (\Throwable) {
+                // 数据表尚未安装或数据库暂时不可用时，首页仍渲染稳定空状态。
+            }
+
+            try {
+                $forum = $app->container()->get(ForumService::class);
+                if ($forum instanceof ForumService) {
+                    $home['forum_threads'] = $forum->featuredThreads(6);
+                }
+            } catch (\Throwable) {
+                // 数据表尚未安装或数据库暂时不可用时，首页仍渲染稳定空状态。
+            }
+            // ==================== 结束：首页业务内容聚合 ====================
+
             $context = $app->publicContext([
                 'area' => 'site',
                 'title' => 'AqTide',
+                'home' => $home,
             ]);
 
             $html = $app->template()->render('site/index', $context);

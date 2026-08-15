@@ -31,7 +31,7 @@ final class Compiler
 
         $source = $this->readView($logical, $dependency);
         $source = $this->resolveLayout($source, $dependency, $stack);
-        $source = $this->expandEmbedViews($source, $dependency, $stack);
+        $source = $this->expandReusableViews($source, $dependency, $stack);
         $code = $this->compileSyntax($source);
 
         return [
@@ -46,6 +46,15 @@ final class Compiler
         $dependency->add($file);
         $source = (string) file_get_contents($file);
         $this->assertSafeSource($source, $logical);
+
+        // ==================== 开始：兼容 HTML 注释式 AqTpl 指令 ====================
+        // 保留普通 HTML 结构，同时允许 Discuz 风格的 <!--{if ...}--> 写法。
+        $source = preg_replace_callback(
+            '/<!--\s*\{(\/?[A-Za-z][^{}]*?)\}\s*-->/s',
+            static fn (array $match): string => '{' . trim($match[1]) . '}',
+            $source
+        ) ?? $source;
+        // ==================== 结束：兼容 HTML 注释式 AqTpl 指令 ====================
 
         return $source;
     }
@@ -107,7 +116,7 @@ final class Compiler
      *
      * @param list<string> $stack
      */
-    private function expandEmbedViews(
+    private function expandReusableViews(
         string $source,
         Dependency $dependency,
         array &$stack
@@ -115,17 +124,19 @@ final class Compiler
         $compiler = $this;
 
         $expanded = preg_replace_callback(
-            '/\{embedview\s+([A-Za-z0-9_\/-]+)\}/',
+            '/\{(embedview|unit)\s+([A-Za-z0-9_\/-]+)\}/',
             static function (array $match) use ($compiler, $dependency, &$stack): string {
-                $logical = $match[1];
+                $logical = $match[1] === 'unit'
+                    ? 'units/' . $match[2]
+                    : $match[2];
 
                 if (in_array($logical, $stack, true)) {
                     $chain = implode(' → ', [...$stack, $logical]);
-                    throw new RuntimeException('AqTpl embedview 循环引用：' . $chain);
+                    throw new RuntimeException('AqTpl 可复用 View 循环引用：' . $chain);
                 }
 
                 if (count($stack) >= 32) {
-                    throw new RuntimeException('AqTpl embedview 嵌套超过 32 层。');
+                    throw new RuntimeException('AqTpl 可复用 View 嵌套超过 32 层。');
                 }
 
                 $stack[] = $logical;
@@ -135,7 +146,7 @@ final class Compiler
                     throw new RuntimeException('embedview 不能声明 layout：' . $logical);
                 }
 
-                $child = $compiler->expandEmbedViews($child, $dependency, $stack);
+                $child = $compiler->expandReusableViews($child, $dependency, $stack);
                 array_pop($stack);
 
                 return $child;
@@ -159,16 +170,16 @@ final class Compiler
 
         // ===== 独立 View 与系统标签：开始 =====
         $source = preg_replace_callback(
-            '/\{view\s+([A-Za-z0-9_\/-]+)\}/',
+            '/\{(view|template)\s+([A-Za-z0-9_\/-]+)\}/',
             static fn (array $m): string =>
-                '<?= $runtime->view(' . var_export($m[1], true) . ', $context) ?>',
+                '<?= $runtime->view(' . var_export($m[2], true) . ', $context) ?>',
             $source
         ) ?? $source;
 
         $source = preg_replace_callback(
-            '/\{text\s+([A-Za-z0-9_.-]+)\}/',
+            '/\{(text|lang)\s+([A-Za-z0-9_.-]+)\}/',
             static fn (array $m): string =>
-                '<?= $runtime->output($runtime->text(' . var_export($m[1], true) . ')) ?>',
+                '<?= $runtime->output($runtime->text(' . var_export($m[2], true) . ')) ?>',
             $source
         ) ?? $source;
 
@@ -215,6 +226,13 @@ final class Compiler
         ) ?? $source;
 
         $source = preg_replace_callback(
+            '/\{hook\/([A-Za-z0-9_.-]+)\}/',
+            static fn (array $m): string =>
+                '<?= $runtime->hook(' . var_export($m[1], true) . ') ?>',
+            $source
+        ) ?? $source;
+
+        $source = preg_replace_callback(
             '/\{area\s+([A-Za-z0-9_.-]+)\}/',
             static fn (array $m): string =>
                 '<?= $runtime->area(' . var_export($m[1], true) . ') ?>',
@@ -244,14 +262,20 @@ final class Compiler
         );
         // ===== 条件语法：结束 =====
 
-        // ===== each 循环语法：开始 =====
+        // ==================== 开始：loop 循环语法 ====================
+        // loop 是主题开发者的正式循环语法；each 仅作为早期 AqTpl 模板兼容别名。
         $loopStack = [];
+        $source = preg_replace(
+            '/\{loop\s+(\$[A-Za-z_][A-Za-z0-9_.]*)\s+(\$[A-Za-z_][A-Za-z0-9_]*)\s+(\$[A-Za-z_][A-Za-z0-9_]*)\}/',
+            '{loop $1 as $2 => $3}',
+            $source
+        ) ?? $source;
         $source = preg_replace_callback(
-            '/\{each\s+(\$[A-Za-z_][A-Za-z0-9_.]*)\s+as\s+(?:(\$[A-Za-z_][A-Za-z0-9_]*)\s*=>\s*)?(\$[A-Za-z_][A-Za-z0-9_]*)\}|\{empty\}|\{\/each\}/',
+            '/\{(?:loop|each)\s+(\$[A-Za-z_][A-Za-z0-9_.]*)\s+(?:as\s+)?(?:(\$[A-Za-z_][A-Za-z0-9_]*)\s*=>\s*)?(\$[A-Za-z_][A-Za-z0-9_]*)\}|\{empty\}|\{\/(?:loop|each)\}/',
             function (array $m) use (&$loopStack): string {
                 if ($m[0] === '{empty}') {
                     if ($loopStack === []) {
-                        throw new RuntimeException('{empty} 必须位于 {each} 内部。');
+                        throw new RuntimeException('{empty} 必须位于 {loop} 内部。');
                     }
 
                     $topIndex = array_key_last($loopStack);
@@ -261,9 +285,9 @@ final class Compiler
                     return '<?php $__aq_i' . $id . '++; endforeach; else: ?>';
                 }
 
-                if ($m[0] === '{/each}') {
+                if ($m[0] === '{/each}' || $m[0] === '{/loop}') {
                     if ($loopStack === []) {
-                        throw new RuntimeException('{/each} 缺少对应的 {each}。');
+                        throw new RuntimeException('{/loop} 缺少对应的 {loop}。');
                     }
 
                     $loop = array_pop($loopStack);
@@ -340,13 +364,13 @@ final class Compiler
         ) ?? $source;
 
         if ($loopStack !== []) {
-            throw new RuntimeException('存在未闭合的 {each}。');
+            throw new RuntimeException('存在未闭合的 {loop}。');
         }
-        // ===== each 循环语法：结束 =====
+        // ==================== 结束：loop 循环语法 ====================
 
         // ===== 变量输出：开始 =====
         $source = preg_replace_callback(
-            '/\{\$([A-Za-z_][A-Za-z0-9_.]*)(\|safe)?\}/',
+            '/\{\$([A-Za-z_][A-Za-z0-9_.]*(?:\[(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+|\'[^\']*\'|"[^"]*")\])*)(\|safe)?\}/',
             static function (array $m): string {
                 $safe = isset($m[2]) && $m[2] === '|safe' ? 'true' : 'false';
 
@@ -375,20 +399,20 @@ final class Compiler
         // ===== 表达式白名单：开始 =====
         if (
             $expression === ''
-            || preg_match('/[;`\\\\\[\]{}]/', $expression) === 1
+            || preg_match('/[;`\\\\{}]/', $expression) === 1
             || str_contains($expression, '->')
             || str_contains($expression, '::')
         ) {
             throw new RuntimeException('AqTpl 条件表达式包含禁止语法。');
         }
 
-        if (preg_match('/^[\s\$A-Za-z0-9_.\'"\-\+\*\/%<>=!&|()?:]+$/', $expression) !== 1) {
+        if (preg_match('/^[\s\$A-Za-z0-9_.\[\]\'"\-\+\*\/%<>=!&|()?:]+$/', $expression) !== 1) {
             throw new RuntimeException('AqTpl 条件表达式包含非法字符。');
         }
         // ===== 表达式白名单：结束 =====
 
         $compiled = preg_replace_callback(
-            '/\$([A-Za-z_][A-Za-z0-9_.]*)/',
+            '/\$([A-Za-z_][A-Za-z0-9_.]*(?:\[(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+|\'[^\']*\'|"[^"]*")\])*)/',
             static fn (array $m): string =>
                 '$runtime->value($context, ' . var_export($m[1], true) . ')',
             $expression
@@ -404,7 +428,7 @@ final class Compiler
         // 先移除编译器自己生成的 Runtime 取值表达式，再剥离普通字符串；
         // 否则先删字符串会把路径变成空串，导致合法变量被误判成裸 runtime 标识符。
         $withoutRuntime = preg_replace(
-            '/\$runtime->value\(\$context,\s*\'[A-Za-z_][A-Za-z0-9_.]*\'\)/',
+            '/\$runtime->value\(\$context,\s*\'(?:\\\\.|[^\'])*\'\)/',
             '',
             (string) $compiled
         ) ?? (string) $compiled;

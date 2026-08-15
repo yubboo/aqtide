@@ -291,14 +291,13 @@ final class Admin
         );
         // ==================== 结束：安全入口主题资源 ====================
 
-        // ==================== 开始：复用前台公共头尾 ====================
+        // ==================== 开始：复用前台公共头部 ====================
         $publicContext = $app->publicContext([
             'area' => 'admin-security',
             'title' => $title,
         ]);
         $publicHeader = $app->template()->render('common/header', $publicContext);
-        $publicFooter = $app->template()->render('common/footer', $publicContext);
-        // ==================== 结束：复用前台公共头尾 ====================
+        // ==================== 结束：复用前台公共头部 ====================
 
         $securityEntryScript = $asset->url('admin/entry.js');
 
@@ -327,7 +326,7 @@ final class Admin
         // View 仅接收已收敛的标量数据和 Core Asset 服务，不传入主题上下文或敏感会话数据。
         $locale = (string) $app->config()->get('app.locale', 'zh-CN');
         $siteName = (string) $app->config()->get('app.name', 'AqTide');
-        $siteVersion = (string) $app->config()->get('app.version', '0.1.69');
+        $siteVersion = (string) $app->config()->get('app.version', '0.1.85');
         $title = $app->i18n()->text('admin.admin.title');
         $apiBase = $entryPath . '/api';
         $securityPath = $entryPath . '/security';
@@ -403,12 +402,14 @@ final class Admin
             $label = match ($key) {
                 'site.name' => $app->i18n()->text('admin.setting.site_name'),
                 'site.url' => $app->i18n()->text('admin.setting.site_url'),
+                'site.auth_footer_url' => $app->i18n()->text('admin.setting.site_auth_footer_url'),
                 'site.locale' => $app->i18n()->text('admin.setting.site_locale'),
                 default => $key,
             };
             $description = match ($key) {
                 'site.name' => $app->i18n()->text('admin.setting.site_name_help'),
                 'site.url' => $app->i18n()->text('admin.setting.site_url_help'),
+                'site.auth_footer_url' => $app->i18n()->text('admin.setting.site_auth_footer_url_help'),
                 'site.locale' => $app->i18n()->text('admin.setting.site_locale_help'),
                 default => '',
             };

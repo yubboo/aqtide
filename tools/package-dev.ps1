@@ -18,7 +18,7 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $buildRoot = Join-Path $projectRoot 'build'
 
 if ([string]::IsNullOrWhiteSpace($Version)) {
-    $Version = '0.1.69'
+    $Version = '0.1.85'
 }
 
 $devRoot = Join-Path $buildRoot 'dev'

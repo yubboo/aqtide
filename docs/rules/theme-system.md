@@ -19,6 +19,18 @@
 - 主题模板只负责表现，不得查询数据库、读取敏感配置或自行建立业务数据加载器。
 - AqTpl 的条件、循环、输出转义和系统标签由 Core 统一编译；主题只使用稳定的系统能力和扩展点。
 
+### 2.1 Discuz 风格模板与 AqUnit 组件
+
+- AqTide 主题采用“模板语法 + HTML + CSS + JavaScript”的开发方式，主题模板是表现层，不是 PHP 业务层。模板文件即使使用 `.php` 后缀，也只能写 AqTpl 和标记语言，禁止原生 PHP。
+- 模板不要求把每一段 HTML 都改写成 AqTpl：普通 HTML 结构、class、静态文案和 CSS/JS 引用按 HTML 直接书写；只有动态值、条件、循环、模板调用、组件、语言、Hook 等需要系统处理的部分才使用标签。动态属性使用 `{$item[url]}` 或 `{$item.url}`，输出仍由 Runtime 自动转义。
+- 设计方向参考 Discuz 的模板、公共模板和 `cell/cells` 组件组织方式，但不复制其 `eval`、任意 PHP 表达式和历史兼容语法。AqTide 使用自己的 AqTpl 语法，保持白名单、自动转义和可审计。
+- `units/` 是主题可复用组件模板目录。使用 `{unit common/navigation}` 调用 `units/common/navigation.php`；Unit 在编译期展开，继承当前安全 Context，可嵌套，不能声明 `layout`，也不能查询数据库、调用 Service 或读取 Container。
+- `{view xxx}` 适合独立渲染的 View，`{embedview xxx}` 适合普通模板的编译期内嵌，`{unit common/xxx}` 专门表示主题组件。三者都不接受动态路径或任意参数；需要业务数据时由 App/Module 提供 Context。
+- 默认主题必须提供完整的布局、公共模板、站点、博客、论坛、AI、用户和错误页示例，并用 AqUnit 展示可复用导航、卡片、列表、状态区等表现方式。默认主题是参考实现，不能成为业务模块的依赖。
+- 当前 AqTpl 只保留布局/区块、View/Unit、条件、循环、语言、命名路由、主题资源、Hook/Area、CSRF 和安全变量输出等稳定能力。只有出现真实、重复、可测试的主题需求时才增加新指令，不为兼容 Discuz 历史边角语法而复杂化编译器。
+- 循环的主题写法统一为 `{loop $items $item}`、`{loop $items $key $item}` 和 `{/loop}`；`each` 只作为历史模板兼容别名，不在默认主题和新文档中使用。
+- 新的可复用主题能力优先做成 Unit；需要跨主题或插件注入时使用稳定的 Theme API、Hook、Event、Public API 或 Contract。不得在某个主题内偷偷建立第二套组件引擎。
+
 ## 3. 主题目录必须按能力分类
 
 主题禁止把 CSS、模板、脚本和图片全部平铺在根目录。主题目录按职责使用稳定子目录：

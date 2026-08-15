@@ -17,6 +17,41 @@
 - 不同根因或不同能力域使用新的英文前缀，例如 `FONT-PRELOAD-1（安装器欢迎页/字体资源/加载延迟类）`。
 - 编号一旦使用不得复用；标题同时保留版本号，版本升级不改变 Bug 编号。
 
+## USER-EMAIL-VALIDATION-1（前台注册/邮箱字段/格式校验过宽类）— 短邮箱被错误接受（0.1.85）
+
+**版本/日期**
+
+0.1.85 / 2026-08-15
+
+**现象**
+
+前台注册可以提交 `11@qq.com` 这类明显不合规的短地址；原校验只调用 `FILTER_VALIDATE_EMAIL`，没有检查邮箱本地部分长度和域名结构。
+
+**根因**
+
+PHP 的基础邮箱过滤器主要判断输入是否符合通用语法外形，不能代替产品对公共互联网邮箱格式的收紧策略，也不能证明邮箱真实存在或属于当前用户。
+
+**修复方式**
+
+将邮箱规则集中到 `source/core/security/Validator.php`：要求本地部分至少 3 个字符、禁止空白和连续点、限制长度、校验域名标签与顶级域名结构，并对 QQ 数字邮箱拒绝少于 5 位的 QQ 号形式。注册服务和公共验证函数统一复用该实现，不限制 QQ、网易、Gmail、Outlook 或其他合法邮箱域名。
+
+**关键文件**
+
+- `/source/core/security/Validator.php`
+- `/modules/user/src/UserAuth.php`
+- `/source/function/function_validate.php`
+- `/tests/admin-auth.php`
+
+**回归测试**
+
+- `php tests/admin-auth.php`
+- 合法 `12345@qq.com`、`abc@qq.com`、`user@163.com`、`user@gmail.com`、`user@outlook.com` 样例通过。
+- 非法 `11@qq.com`、`user@bad`、`a..b@qq.com`、含空格地址拒绝且不写入用户。
+
+**同类问题排查提示**
+
+客户端 `type=email` 和服务端 `FILTER_VALIDATE_EMAIL` 都不能证明邮箱所有权。格式校验必须在服务端统一实现；如果产品要求“邮箱真实可收信且属于本人”，还必须增加验证码发送与确认流程，不能靠域名白名单或前端正则冒充验证。
+
 ## ADMIN-ENTRY-FLICKER-1（后台入口/安全门/刷新闪屏类）— 刷新先显示安全验证页再回到后台（0.1.65）
 
 **版本/日期**

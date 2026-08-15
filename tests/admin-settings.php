@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * AqTide 0.1.53 后台 Settings Platform 回归测试。
+ * AqTide 0.1.85 后台 Settings Platform 回归测试。
  *
  * 使用内存 PDO 替身验证设置字段白名单、跨数据库通用的读写路径与输入校验，
  * 不依赖真实数据库服务。
@@ -142,11 +142,13 @@ if (($values['site.name'] ?? '') !== '旧站点' || ($values['site.url'] ?? '') 
 $saved = $settings->save([
     'site.name' => '新站点',
     'site.url' => 'https://new.example.com',
+    'site.auth_footer_url' => '/about',
     'site.locale' => 'en-US',
 ]);
 if (
     ($saved['site.name'] ?? '') !== '新站点'
     || ($pdo->settings['site.url'] ?? '') !== 'https://new.example.com'
+    || ($pdo->settings['site.auth_footer_url'] ?? '') !== '/about'
     || ($pdo->settings['site.locale'] ?? '') !== 'en-US'
 ) {
     $errors[] = 'Settings Platform 没有正确保存受控设置字段。';
@@ -159,6 +161,7 @@ $context = $app->publicContext();
 if (
     ($context['site']['name'] ?? '') !== '新站点'
     || ($context['site']['url'] ?? '') !== 'https://new.example.com'
+    || ($context['site']['auth_footer_url'] ?? '') !== '/about'
     || ($context['locale']['code'] ?? '') !== 'en-US'
 ) {
     $errors[] = '持久化设置没有在新的应用请求中生效。';
@@ -167,6 +170,7 @@ if (
 foreach ([
     ['site.name' => '新站点', 'site.url' => 'ftp://example.com', 'site.locale' => 'zh-CN'],
     ['site.name' => '新站点', 'site.url' => '', 'site.locale' => 'fr-FR'],
+    ['site.name' => '新站点', 'site.url' => '', 'site.auth_footer_url' => 'javascript:alert(1)', 'site.locale' => 'zh-CN'],
     ['site.name' => '新站点', 'site.url' => '', 'site.locale' => 'zh-CN', 'system.secret' => 'x'],
 ] as $invalid) {
     try {

@@ -29,9 +29,11 @@
 
 - 源文件扩展名为 `.php`，但禁止 `<?php` 与 `<?=`。
 - 使用 `{view xxx}` 做独立 View 调用，使用 `{embedview xxx}` 做编译期内嵌。
-- `view/embedview` 均不传参数，继承安全 View Context。
+- 使用 `{unit common/xxx}` 调用主题 `units/common/xxx.php` 组件模板；Unit 在编译期展开，继承当前安全 View Context，并支持嵌套但必须通过编译器统一检查循环和路径边界。
+- `view/embedview/unit` 均不传参数，继承安全 View Context；循环统一使用 `{loop ...}`，`{each ...}` 仅作为旧模板兼容别名。
 - `{$value}` 默认转义；`|safe` 仅对 `SafeHtml` 生效。
-- 禁止动态 View 路径、数据库、文件系统、Container、`aq-config.php`。
+- 禁止动态 View/Unit 路径、原生 PHP、数据库、文件系统、Container、`aq-config.php` 和任意运行时代码执行。
+- 主题模板允许使用 HTML + AqTpl；CSS、JavaScript、图片和字体必须放主题自己的 `static/` 能力目录。业务数据和权限结果由 App/Module 组装进 Context，模板只负责输出和交互标记。
 
 ## JavaScript
 

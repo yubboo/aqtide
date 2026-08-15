@@ -49,6 +49,15 @@ $forumHtml = $app->template()->render('forum/thread', $forum);
 if (!str_contains($forumHtml, '<strong>安全正文</strong>')) {
     $errors[] = 'SafeHtml 没有按可信 HTML 输出。';
 }
+
+$forum['posts'] = [[
+    'author' => ['name' => '列表用户'],
+    'content' => new SafeHtml('<em>loop 正文</em>'),
+]];
+$forumListHtml = $app->template()->render('forum/thread', $forum);
+if (!str_contains($forumListHtml, '列表用户') || !str_contains($forumListHtml, 'loop 正文')) {
+    $errors[] = 'Discuz 风格 loop 模板没有渲染非空组件列表。';
+}
 // ==================== 结束：SafeHtml 正文验证 ====================
 
 if ($errors !== []) {

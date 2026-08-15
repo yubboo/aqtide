@@ -27,6 +27,11 @@ final class Settings
             'required' => false,
             'max_length' => 2048,
         ],
+        'site.auth_footer_url' => [
+            'type' => 'text',
+            'required' => false,
+            'max_length' => 2048,
+        ],
         'site.locale' => [
             'type' => 'select',
             'required' => true,
@@ -150,6 +155,9 @@ final class Settings
                     throw new InvalidArgumentException('站点地址必须是有效的 HTTP 或 HTTPS 地址。');
                 }
             }
+            if ($key === 'site.auth_footer_url' && $value !== '' && !$this->isSafeLink($value)) {
+                throw new InvalidArgumentException('认证页右侧链接必须是站内路径或有效的 HTTP/HTTPS 地址。');
+            }
             if ($key === 'site.locale' && !in_array($value, $field['options'], true)) {
                 throw new InvalidArgumentException('不支持的站点语言。');
             }
@@ -199,7 +207,20 @@ final class Settings
         return [
             'site.name' => (string) $this->config->get('app.name', 'AqTide'),
             'site.url' => (string) $this->config->get('site.url', ''),
+            'site.auth_footer_url' => '',
             'site.locale' => (string) $this->config->get('app.locale', 'zh-CN'),
         ];
+    }
+
+    private function isSafeLink(string $value): bool
+    {
+        if (preg_match('#^/(?!/)[^\x00-\x1F\x7F]*$#', $value) === 1) {
+            return true;
+        }
+
+        $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
+
+        return filter_var($value, FILTER_VALIDATE_URL) !== false
+            && in_array($scheme, ['http', 'https'], true);
     }
 }

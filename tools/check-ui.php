@@ -413,11 +413,25 @@ if (!is_file($adminCssFile) || !is_file($adminJsFile)) {
     }
 
     $requiredAdminStructures = $vueAdminBuild
-        ? ['.aq-admin-shell', '.aq-admin-sidebar', '.aq-admin-topbar', '.aq-admin-login-card', '.aq-admin-metric-grid']
+        ? ['.aq-admin-shell', '.aq-admin-body', '.aq-admin-sidebar', '.aq-admin-main', '.aq-admin-rail', '.aq-admin-footer', '.aq-admin-topbar', '.aq-admin-login-card', '.aq-admin-metric-grid']
         : ['.aq-admin-shell', '.aq-admin-sidebar', '.aq-admin-topbar', '.aq-admin-login-card', '.aq-admin-dashboard-grid'];
     foreach ($requiredAdminStructures as $required) {
         if (!str_contains($adminCss, $required)) {
             $errors[] = '后台统一视觉缺少结构：' . $required;
+        }
+    }
+
+    if ($vueAdminBuild) {
+        $adminLayoutFile = $root . '/admin/src/layouts/AdminLayout.vue';
+        if (!is_file($adminLayoutFile)) {
+            $errors[] = 'Vue 后台缺少主布局源码。';
+        } else {
+            $adminLayout = (string) file_get_contents($adminLayoutFile);
+            foreach (['aq-admin-topbar', 'aq-admin-body', 'aq-admin-sidebar', 'aq-admin-main', 'aq-admin-rail', 'aq-admin-footer'] as $required) {
+                if (!str_contains($adminLayout, $required)) {
+                    $errors[] = 'Vue 后台主布局缺少结构：' . $required;
+                }
+            }
         }
     }
 

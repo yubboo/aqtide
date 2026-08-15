@@ -42,6 +42,20 @@ final class Runtime
      */
     public function value(array $context, string $path): mixed
     {
+        // ==================== 开始：兼容安全数组路径 ====================
+        // 支持 {$nav.url}、{$nav[url]}、{$nav['url']} 和 {$items[0]}，
+        // 但不执行 PHP 表达式、不支持动态索引和对象方法调用。
+        $path = preg_replace_callback(
+            '/\[\s*(?:\'([^\']+)\'|"([^"]+)"|([A-Za-z_][A-Za-z0-9_]*|\d+))\s*\]/',
+            static fn (array $match): string => '.' . ($match[1] ?? $match[2] ?? $match[3]),
+            $path
+        ) ?? $path;
+
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*|\.\d+)*$/', $path) !== 1) {
+            return null;
+        }
+        // ==================== 结束：兼容安全数组路径 ====================
+
         $value = $context;
 
         foreach (explode('.', $path) as $segment) {

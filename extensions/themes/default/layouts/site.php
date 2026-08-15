@@ -13,17 +13,17 @@
 
     {hook site.head}
 </head>
-<body>
+<body class="{if $page.area == 'site'}aq-site-home-body{/if}">
     {* ==================== 开始：公共页头 ==================== *}
-    {view common/header}
+    <!--{template common/header}-->
     {* ==================== 结束：公共页头 ==================== *}
 
-    <main class="aq-shell">
+    <main class="{if $page.area == 'site'}aq-main-home{else}aq-shell{/if}">
         {section content}{/section}
     </main>
 
     {* ==================== 开始：公共页脚 ==================== *}
-    {view common/footer}
+    <!--{template common/footer}-->
     {* ==================== 结束：公共页脚 ==================== *}
 
     <script src="{theme-js common}" defer></script>
@@ -31,5 +31,3 @@
     {hook site.body.end}
 </body>
 </html>
-
-
